@@ -13,7 +13,7 @@
 
 *Collects reporting from multiple newsrooms, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
 
-[Features](#-features) • [Architecture](#-architecture) • [Feed Roster](#-rss-feed-roster) • [Quickstart](#-quickstart) • [API](#-web-routes--api) • [Roadmap](#-roadmap)
+[Features](#-features) • [Architecture](#-architecture) • [Feed Roster](#-rss-feed-roster) • [Design](#-editorial-design-system) • [Quickstart](#-quickstart) • [API](#-web-routes--api) • [FAQ](#-troubleshooting--faq) • [Roadmap](#-roadmap)
 
 </div>
 
@@ -116,6 +116,13 @@ MODEL_NAME=gemini-3.5-flash-lite
 DB_PATH=data/news.db
 MAX_ARTICLES_PER_RUN=30
 ```
+
+| Variable | Default | Description |
+|---|---|---|
+| `GEMINI_API_KEY` | *(required)* | Google Gemini API key used by `app/llm.py` |
+| `MODEL_NAME` | `gemini-3.5-flash-lite` | Gemini model ID passed to `generate_content()` |
+| `DB_PATH` | `data/news.db` | SQLite database file path |
+| `MAX_ARTICLES_PER_RUN` | `30` | Maximum unsummarized articles processed per pipeline run |
 
 > [!IMPORTANT]
 > Never commit `.env` or `data/news.db`—both are excluded by `.gitignore`.
