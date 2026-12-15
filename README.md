@@ -204,6 +204,10 @@ python -m app.scheduler
 pytest -v
 ```
 
+- `tests/test_cluster.py` — validates keyword extraction, empty/identical/disjoint Jaccard edge cases, and `>= 0.35` vs `< 0.35` title clustering thresholds.
+- `tests/test_json_parse.py` — validates plain JSON, fenced ```` ```json ```` replies, noisy surrounding prose, and non-JSON fallback (`None`).
+- All unit tests run **100% offline** with no network or Gemini API calls.
+
 ---
 
 ## 🧩 Story Clustering Logic
