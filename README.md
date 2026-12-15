@@ -1,136 +1,230 @@
-# Wireline
+<div align="center">
 
-**Wireline** is a Python-first news aggregator and story-level briefing app. It collects articles from multiple RSS feeds, groups coverage of the same event into unified stories, and uses Google Gemini to write concise, source-cited briefings—presented in a compact digital newspaper interface.
+# 🗞️ Wireline
 
----
+### *Multi-Source RSS News Aggregator & Gemini-Powered Briefing Newspaper*
 
-## Key Features
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Google Gemini](https://img.shields.io/badge/Google%20Gemini-3.5%20Flash--Lite-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
+[![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
+[![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
+[![Tests](https://img.shields.io/badge/pytest-7%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 
-- **Multi-Source RSS Ingestion:** Fetches up to 10 recent articles per feed across 8 configured outlets (BBC World, BBC Tech, BBC Business, BBC Sport, The Hindu, TechCrunch, The Guardian World, and Al Jazeera), extracts clean article text with `trafilatura`, and captures article images (`og:image` metadata with RSS thumbnail fallback).
-- **Event Clustering:** Groups related articles published within a 48-hour window into shared **stories** using stop-word filtering and Jaccard keyword similarity (`>= 0.35` threshold).
-- **Two-Stage Gemini Summarization:**
-  1. Summarizes individual articles into a concise headline and 3 short bullets (`MAX_ARTICLES_PER_RUN` batch limit).
-  2. Synthesizes multi-article stories into a one-sentence TL;DR, 3–5 cited takeaways (`[1]`, `[2]`), and a **"Where reports differ"** section when outlets disagree (single-article stories skip the second LLM call).
-- **Editorial Newspaper UI:** Server-rendered Flask + Jinja2 frontend featuring an asymmetric lead-and-rail layout, responsive two-column feed with infinite scroll (`/api/stories`), inline citation jumps, and direct links to original reporting.
-- **Scheduled Pipeline:** Built-in `APScheduler` runner executes ingestion, summarization, and clustering every 30 minutes without overlapping runs.
+*Collects reporting from multiple newsrooms, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
 
----
+[Features](#-features) • [Architecture](#-architecture) • [Feed Roster](#-rss-feed-roster) • [Quickstart](#-quickstart) • [API](#-web-routes--api) • [Roadmap](#-roadmap)
 
-## Architecture
-
-```text
-RSS Feeds (8 sources)
-        │
-        ▼
-  app/ingest.py      ──▶  feedparser + requests + trafilatura (text & image_url)
-        │
-        ▼
-  app/db.py          ──▶  SQLite (sources, articles, stories)
-        │
-        ▼
-  app/summarize.py   ──▶  Per-article summaries via Gemini (app/llm.py)
-        │
-        ▼
-  app/cluster.py     ──▶  48h Jaccard title clustering into stories
-        │
-        ▼
-  app/summarize.py   ──▶  Multi-source story synthesis + citation id_map
-        │
-        ▼
-  app/web.py         ──▶  Flask UI (/, /story/<id>, /api/stories)
-```
+</div>
 
 ---
 
-## Tech Stack
+> [!NOTE]
+> **Editorial Design Philosophy:** Wireline pairs a calm `#F9F8F6` newsprint canvas, `#121212` ink typography (`Newsreader` + `Inter` + `JetBrains Mono`), and a disciplined `#D9381E` vermilion accent—built for scannability without clutter or generic chatbot chrome.
 
-| Layer | Tool |
+## ✨ Features
+
+| Feature | What It Does |
 |---|---|
-| Language | Python 3.11+ |
-| Database | SQLite (`sqlite3`) |
-| Ingestion | `feedparser`, `requests`, `trafilatura` |
-| LLM | Google Gemini (`google-genai`) |
-| Web & Templates | `Flask`, `Jinja2` |
-| Scheduler | `APScheduler` |
-| Testing | `pytest` |
+| 📡 **Multi-Feed RSS Ingestion** | Polls 8 live RSS feeds (up to 10 entries each), extracts clean article text via `trafilatura` (`>= 300` chars, capped at `3000`), and rescues slow feeds with 10s HTTP timeouts. |
+| 🖼️ **Editorial Photo Discovery** | Automatically grabs high-resolution `og:image` photos from article HTML, falling back to RSS `media_content` / `media_thumbnail` / `enclosures` with graceful error hiding. |
+| 🧩 **Event-Level Clustering** | Groups articles covering the same story within a **48-hour** window using stop-word stripping and **Jaccard keyword similarity** (`>= 0.35`). |
+| 🤖 **Two-Stage Gemini Briefings** | Stage 1 turns each article into a crisp headline + 3 bullets; Stage 2 synthesizes multi-source stories into a TL;DR, 3–5 cited takeaways (`[1]` `[2]`), and **Where reports differ**. |
+| 📰 **Newspaper UI + Infinite Scroll** | Asymmetric lead-story + supporting-rail layout on `/`, two-column archive feed with `IntersectionObserver` infinite scroll (`/api/stories`), and citation-linked detail pages (`/story/<id>`). |
+| ⏱️ **30-Minute Background Sync** | Built-in `BlockingScheduler` keeps the feed fresh every 30 minutes with `max_instances=1` overlap protection. |
 
 ---
 
-## Project Structure
+## 🏗️ Architecture
 
-```text
-.
-├── design.md                   # Editorial UI design direction
-├── implementation.md           # Step-by-step MVP build guide
-├── mvp.md                      # Full product & architecture plan
-└── news_app/
-    ├── .env.example            # Environment variable template
-    ├── requirements.txt
-    ├── app/
-    │   ├── config.py           # Env settings & RSS feed list
-    │   ├── db.py               # SQLite schema & parameterized queries
-    │   ├── ingest.py           # RSS fetch, text extraction & image discovery
-    │   ├── llm.py              # Gemini client with retry handling
-    │   ├── cluster.py          # Keyword extraction & Jaccard clustering
-    │   ├── summarize.py        # Article & story summarization + JSON parsing
-    │   ├── pipeline.py         # End-to-end pipeline runner
-    │   ├── scheduler.py        # 30-minute BlockingScheduler runner
-    │   └── web.py              # Flask routes & /api/stories pagination
-    ├── templates/
-    │   ├── base.html           # Masthead, tokens & newspaper layout styles
-    │   ├── index.html          # Lead/rail feed + infinite scroll
-    │   └── story.html          # Story briefing, citations & sources
-    └── tests/
-        ├── test_cluster.py     # Clustering unit tests
-        └── test_json_parse.py  # LLM JSON reply parser tests
+```mermaid
+flowchart LR
+    A["📡 8 RSS Feeds<br/>(BBC, Hindu, Guardian, TC, AJ)"] --> B["📥 app/ingest.py<br/>feedparser + trafilatura + og:image"]
+    B --> C[("🗄️ SQLite<br/>news_app/data/news.db")]
+    C --> D["🧠 app/summarize.py<br/>Per-article 3-bullet summary"]
+    D <--> E["✨ app/llm.py<br/>Google Gemini API + retries"]
+    D --> C
+    C --> F["🧩 app/cluster.py<br/>48h Jaccard Similarity ≥ 0.35"]
+    F --> C
+    C --> G["📝 app/summarize.py<br/>Multi-source synthesis + id_map"]
+    G <--> E
+    G --> H["🌐 app/web.py<br/>Flask + Jinja2 + /api/stories"]
+    I["⏱️ app/scheduler.py<br/>APScheduler (30m)"] -. triggers .-> B
 ```
 
 ---
 
-## Quickstart
+## 📡 RSS Feed Roster
 
-1. **Create a virtual environment and install dependencies:**
-   ```powershell
-   cd news_app
-   python -m venv venv
-   .\venv\Scripts\Activate.ps1
-   pip install -r requirements.txt
-   ```
+<details open>
+<summary><b>8 Active News Sources Across 5 Categories</b> (configured in <code>news_app/app/config.py</code>)</summary>
 
-2. **Configure environment variables:**
-   Copy `news_app/.env.example` to `news_app/.env` and add your Gemini API key:
-   ```env
-   GEMINI_API_KEY=your_key_here
-   MODEL_NAME=gemini-3.5-flash-lite
-   DB_PATH=data/news.db
-   MAX_ARTICLES_PER_RUN=30
-   ```
+| Outlet | Category | Feed URL |
+|---|---|---|
+| **BBC World** | `World` | `https://feeds.bbci.co.uk/news/world/rss.xml` |
+| **The Guardian World** | `World` | `https://www.theguardian.com/world/rss` |
+| **Al Jazeera** | `World` | `https://www.aljazeera.com/xml/rss/all.xml` |
+| **The Hindu** | `India` | `https://www.thehindu.com/news/national/feeder/default.rss` |
+| **BBC Tech** | `Tech` | `https://feeds.bbci.co.uk/news/technology/rss.xml` |
+| **TechCrunch** | `Tech` | `https://techcrunch.com/feed/` |
+| **BBC Business** | `Business` | `https://feeds.bbci.co.uk/news/business/rss.xml` |
+| **BBC Sport** | `Sports` | `https://feeds.bbci.co.uk/sport/rss.xml` |
 
-3. **Run the pipeline once to ingest and summarize articles:**
-   ```powershell
-   python -m app.pipeline
-   ```
-
-4. **Start the web interface:**
-   ```powershell
-   python -m app.web
-   ```
-   Open **http://127.0.0.1:5000** in your browser.
-
-5. **Run the background scheduler (optional, runs every 30 minutes):**
-   ```powershell
-   python -m app.scheduler
-   ```
-
-6. **Run tests:**
-   ```powershell
-   pytest -v
-   ```
+</details>
 
 ---
 
-## Safety & Design Practices
+## 🛠️ Tech Stack
 
-- **Prompt Injection Defense:** Article titles and bodies are passed strictly in the user message, while system instructions restrict the model to the provided text.
-- **Cost Controls:** Already-summarized articles are skipped, and `summarized_count` prevents re-summarizing stories until new articles join.
-- **Safe Rendering & SQL:** All SQL queries use `?` placeholders; Jinja2 auto-escaping is preserved across all templates, and infinite-scroll DOM nodes are built via `textContent` rather than `innerHTML`.
+| Layer | Technology | Purpose |
+|---|---|---|
+| 🐍 **Runtime** | Python `3.11+` | Core application & pipeline |
+| 🗄️ **Database** | `sqlite3` | Stores `sources`, `articles`, and `stories` |
+| 📰 **Parsing** | `feedparser`, `requests`, `trafilatura` | RSS parsing, HTTP fetching, text & image extraction |
+| ✨ **LLM SDK** | `google-genai` (`gemini-3.5-flash-lite`) | Structured JSON summaries with retry backoff |
+| 🌐 **Web UI** | `Flask`, `Jinja2` | Server-rendered newspaper templates + JSON feed API |
+| ⏱️ **Jobs** | `APScheduler` | 30-minute background ingestion/summarization loop |
+| ⚙️ **Config** | `python-dotenv` | `.env` secret & runtime configuration loading |
+| 🧪 **Testing** | `pytest` | Offline unit tests for clustering & JSON parsing |
+
+---
+
+## 🚀 Quickstart
+
+### 1. Clone & Set Up Environment
+
+```powershell
+git clone https://github.com/LuchaLibreAAA/NewsLLN.git
+cd NewsLLN\news_app
+
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+### 2. Configure Your Gemini Key
+
+Copy `.env.example` to `.env` and fill in your key:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```env
+GEMINI_API_KEY=your_key_here
+MODEL_NAME=gemini-3.5-flash-lite
+DB_PATH=data/news.db
+MAX_ARTICLES_PER_RUN=30
+```
+
+> [!IMPORTANT]
+> Never commit `.env` or `data/news.db`—both are excluded by `.gitignore`.
+
+### 3. Run the Pipeline & Web App
+
+```powershell
+# 1. Ingest articles, summarize via Gemini, cluster & synthesize stories
+python -m app.pipeline
+
+# 2. Launch the web newspaper at http://127.0.0.1:5000
+python -m app.web
+```
+
+### 4. Run on a 30-Minute Schedule *(Optional)*
+
+```powershell
+python -m app.scheduler
+```
+
+### 5. Run Tests
+
+```powershell
+pytest -v
+```
+
+---
+
+## 🌐 Web Routes & API
+
+| Route | Type | Description |
+|---|---|---|
+| `GET /` | HTML | Latest edition feed (`1` lead story, `3` supporting rail stories, `8` initial grid stories + infinite scroll). |
+| `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
+| `GET /api/stories?offset=12&limit=12` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`) powering infinite scroll. |
+
+<details>
+<summary><b>Sample JSON Schema</b> (Story Briefing & API Card)</summary>
+
+**Stored Story Summary (`stories.summary_json`)**
+```json
+{
+  "headline": "India clinches Test series against Australia",
+  "tldr": "India secured a decisive series win following strong performances in Sydney.",
+  "bullets": [
+    { "text": "India won the deciding match on the final day.", "sources": ["a1", "a2"] }
+  ],
+  "disagreements": [
+    "Outlet A emphasized bowling depth while Outlet B focused on top-order batting."
+  ],
+  "id_map": { "a1": 14, "a2": 19 }
+}
+```
+
+</details>
+
+---
+
+## 📂 Project Structure
+
+```text
+NewsLLN/
+├── README.md                   # You are here
+├── design.md                   # Editorial UI design direction
+├── implementation.md           # Step-by-step Python MVP spec
+├── mvp.md                      # Product vision & V1/V2 architecture
+└── news_app/
+    ├── .env.example            # Safe environment template
+    ├── requirements.txt        # Python dependencies
+    ├── app/
+    │   ├── config.py           # Env vars & 8 RSS feed definitions
+    │   ├── db.py               # SQLite schema, migrations & queries
+    │   ├── ingest.py           # RSS fetch, trafilatura body & image extraction
+    │   ├── llm.py              # Google Gemini wrapper with 2x retry
+    │   ├── cluster.py          # Stop-word filter & Jaccard clustering
+    │   ├── summarize.py        # Per-article & story synthesis + JSON parser
+    │   ├── pipeline.py         # Single-run orchestrator
+    │   ├── scheduler.py        # 30-minute APScheduler daemon
+    │   └── web.py              # Flask routes, /api/stories & template helpers
+    ├── templates/
+    │   ├── base.html           # Masthead, design tokens & CSS grid
+    │   ├── index.html          # Asymmetric newspaper feed + infinite scroll
+    │   └── story.html          # Briefing detail view + citation anchors
+    └── tests/
+        ├── test_cluster.py     # Keyword & Jaccard similarity tests
+        └── test_json_parse.py  # Fenced/noisy LLM JSON parsing tests
+```
+
+---
+
+## 🔒 Safety & Trust Safeguards
+
+> [!TIP]
+> Wireline is engineered around strict trust and cost boundaries:
+> - 🛡️ **Prompt Injection Defense:** Article headlines and bodies are always placed in the user prompt—never in system instructions—and the model is instructed to rely solely on the provided text.
+> - 💸 **No Duplicate LLM Spend:** Articles with an existing `summary_json` are skipped, single-article stories reuse their article summary with zero extra LLM calls, and stories only re-synthesize when `article_count > summarized_count`.
+> - 🧱 **SQL & XSS Safety:** Every SQL query uses `?` placeholders; Jinja2 auto-escaping is active everywhere (no `|safe` on LLM output), and infinite-scroll cards are constructed via safe DOM `textContent` APIs.
+> - 📄 **Copyright Respect:** Only concise transformed summaries and attribution links back to original publishers are displayed.
+
+---
+
+## 🗺️ Roadmap
+
+- [x] **MVP:** Multi-source RSS ingestion, SQLite persistence, Gemini summarization, Jaccard story clustering, newspaper UI, infinite scroll, and 30m scheduler
+- [ ] **V1:** Semantic embeddings clustering (`pgvector` / `sentence-transformers`), category filtering, search, user bookmarks, and LLM faithfulness verification pass
+- [ ] **V2:** Bias & perspective comparison, interactive Q&A over stories, multilingual summaries, and audio briefings
+
+---
+
+<div align="center">
+  <sub>Built with Python, Flask, SQLite, and Google Gemini • See <a href="mvp.md">mvp.md</a>, <a href="implementation.md">implementation.md</a>, and <a href="design.md">design.md</a> for full design docs.</sub>
+</div>
