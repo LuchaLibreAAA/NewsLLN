@@ -1,6 +1,6 @@
-# News Summary App (Python MVP)
+# Wireline (`news_app`)
 
-An RSS-based news aggregator and story-level LLM summarizer built with Python, SQLite, Google Gemini, APScheduler, and Flask.
+Application package for **Wireline** — see the root [README.md](../README.md) for full architecture and overview.
 
 ## Setup
 
@@ -10,15 +10,15 @@ An RSS-based news aggregator and story-level LLM summarizer built with Python, S
    .\venv\Scripts\Activate.ps1
    pip install -r requirements.txt
    ```
-2. Add your Gemini API key in `.env`:
-   ```
+2. Copy `.env.example` to `.env` and add your Gemini API key:
+   ```env
    GEMINI_API_KEY=your_key_here
    ```
 3. Run the pipeline once:
    ```powershell
    python -m app.pipeline
    ```
-4. Start the web app:
+4. Start the web app at `http://127.0.0.1:5000`:
    ```powershell
    python -m app.web
    ```
@@ -28,5 +28,5 @@ An RSS-based news aggregator and story-level LLM summarizer built with Python, S
    ```
 6. Run tests:
    ```powershell
-   pytest
+   pytest -v
    ```
