@@ -327,6 +327,17 @@ NewsLLN/
 
 ---
 
+---
+
+## 🤝 Contributing
+
+1. Keep functions concise with Python type hints and one-line docstrings.
+2. Never commit `.env`, API keys, or local `data/news.db` files.
+3. Run `pytest -v` before opening a pull request.
+
+---
+
 <div align="center">
-  <sub>Built with Python, Flask, SQLite, and Google Gemini • See <a href="mvp.md">mvp.md</a>, <a href="implementation.md">implementation.md</a>, and <a href="design.md">design.md</a> for full design docs.</sub>
+  <b>🗞️ Wireline</b> — <i>Facts first, sources linked.</i><br/>
+  <sub>Built with Python, Flask, SQLite, and Google Gemini • Docs: <a href="mvp.md">mvp.md</a> • <a href="implementation.md">implementation.md</a> • <a href="design.md">design.md</a></sub>
 </div>
