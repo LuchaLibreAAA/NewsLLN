@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+
+{% block title %}{{ story.headline }} — Daily Dispatch{% endblock %}
+
+{% block content %}
+  <div class="briefing-column">
+    <a class="back-link" href="{{ url_for('index') }}">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M10.5 3.5L6 8l4.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>Back to stories</span>
+    </a>
+
+    <article>
+      <header class="story-header">
+        <div class="meta-row">
+          {% if story.category %}
+            <span class="cat-label cat-label--lead">{{ story.category }}</span>
+            <span class="meta-sep" aria-hidden="true">/</span>
+          {% endif %}
+          <span>{{ story.article_count }} {% if story.article_count == 1 %}source{% else %}sources{% endif %}</span>
+          <span class="meta-sep" aria-hidden="true">&middot;</span>
+          <span>Updated {{ story.last_updated }}</span>
+        </div>
+        <h1 class="story-title">{{ story.headline }}</h1>
+      </header>
+
+      {% if story.image_url %}
+        <div class="story-media briefing-media">
+          <img src="{{ story.image_url }}" alt="{{ story.headline }}" onerror="this.parentElement.style.display='none'">
+        </div>
+      {% endif %}
+
+      <section class="briefing-box" aria-labelledby="briefing-heading">
+        <h2 id="briefing-heading" class="section-heading">Briefing</h2>
+        <p class="briefing-text">{{ story.tldr }}</p>
+        <p class="provenance-note">
+          AI-generated summary synthesizing reporting from the <a href="#sources">Sources</a> below. Check the original articles for full context.
+        </p>
+      </section>
+
+      {% if story.bullets %}
+        <section class="takeaways-section" aria-labelledby="takeaways-heading">
+          <h2 id="takeaways-heading" class="section-heading">Key takeaways</h2>
+          <ul class="takeaways-list">
+            {% for bullet in story.bullets %}
+              <li>
+                {{ bullet.text }}{% for num in bullet.source_nums %}<sup class="cite-sup"><a class="cite-link" href="#source-{{ num }}">[{{ num }}]</a></sup>{% endfor %}
+              </li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      {% if story.disagreements %}
+        <section class="diff-section" aria-labelledby="diff-heading">
+          <h2 id="diff-heading" class="section-heading">Where reports differ</h2>
+          <ul class="diff-list">
+            {% for item in story.disagreements %}
+              <li>{{ item }}</li>
+            {% endfor %}
+          </ul>
+        </section>
+      {% endif %}
+
+      <section id="sources" class="sources-section" aria-labelledby="sources-heading">
+        <h2 id="sources-heading" class="section-heading">Sources</h2>
+        <ol class="sources-list">
+          {% for src in sources %}
+            <li id="source-{{ src.num }}" class="source-row">
+              <span class="source-num">[{{ src.num }}]</span>
+              <div class="source-body">
+                <span class="publisher-pill">{{ src.source_name }}</span>
+                <a class="source-link" href="{{ src.url }}" target="_blank" rel="noopener noreferrer">{{ src.title }}</a>
+              </div>
+            </li>
+          {% endfor %}
+        </ol>
+      </section>
+    </article>
+  </div>
+{% endblock %}

@@ -1,0 +1,274 @@
+{% extends "base.html" %}
+
+{% block title %}Daily Dispatch — Latest Briefing{% endblock %}
+
+{% block content %}
+  {% if stories %}
+    {% set lead = stories[0] %}
+    {% set supporting = stories[1:4] %}
+    {% set rest = stories[4:] %}
+
+    <section class="edition-hero" aria-label="Lead briefing">
+      <article class="lead-story">
+        {% if lead.image_url %}
+          <a class="story-media lead-media" href="{{ url_for('story_detail', story_id=lead.id) }}" tabindex="-1" aria-hidden="true">
+            <img src="{{ lead.image_url }}" alt="{{ lead.headline }}" onerror="this.parentElement.style.display='none'">
+          </a>
+        {% endif %}
+        <div class="meta-row">
+          {% if lead.category %}
+            <span class="cat-label cat-label--lead">{{ lead.category }}</span>
+            <span class="meta-sep" aria-hidden="true">/</span>
+          {% endif %}
+          <span>{{ lead.article_count }} {% if lead.article_count == 1 %}source{% else %}sources{% endif %}</span>
+          <span class="meta-sep" aria-hidden="true">&middot;</span>
+          <span>Updated {{ lead.last_updated }}</span>
+        </div>
+        <h2>
+          <a class="story-link" href="{{ url_for('story_detail', story_id=lead.id) }}">{{ lead.headline }}</a>
+        </h2>
+        {% if lead.tldr %}
+          <p class="summary-copy">{{ lead.tldr }}</p>
+        {% endif %}
+      </article>
+
+      {% if supporting %}
+        <div class="supporting-rail" aria-label="Supporting stories">
+          {% for story in supporting %}
+            <article class="rail-item">
+              <div class="rail-row{% if not story.image_url %} rail-row--no-img{% endif %}">
+                <div class="rail-text">
+                  <div class="meta-row">
+                    {% if story.category %}
+                      <span class="cat-label">{{ story.category }}</span>
+                      <span class="meta-sep" aria-hidden="true">/</span>
+                    {% endif %}
+                    <span>{{ story.article_count }} {% if story.article_count == 1 %}source{% else %}sources{% endif %}</span>
+                    <span class="meta-sep" aria-hidden="true">&middot;</span>
+                    <span>Updated {{ story.last_updated }}</span>
+                  </div>
+                  <h2>
+                    <a class="story-link" href="{{ url_for('story_detail', story_id=story.id) }}">{{ story.headline }}</a>
+                  </h2>
+                  {% if story.tldr %}
+                    <p class="summary-copy">{{ story.tldr }}</p>
+                  {% endif %}
+                </div>
+                {% if story.image_url %}
+                  <a class="story-media rail-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
+                    <img src="{{ story.image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="this.parentElement.style.display='none'">
+                  </a>
+                {% endif %}
+              </div>
+            </article>
+          {% endfor %}
+        </div>
+      {% endif %}
+    </section>
+
+    {% if rest %}
+      <div class="section-divider-label">More briefings</div>
+      <section id="more-feed" class="feed-grid" aria-label="More briefings">
+        {% for story in rest %}
+          <article class="feed-item">
+            {% if story.image_url %}
+              <a class="story-media feed-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
+                <img src="{{ story.image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="this.parentElement.style.display='none'">
+              </a>
+            {% endif %}
+            <div class="meta-row">
+              {% if story.category %}
+                <span class="cat-label">{{ story.category }}</span>
+                <span class="meta-sep" aria-hidden="true">/</span>
+              {% endif %}
+              <span>{{ story.article_count }} {% if story.article_count == 1 %}source{% else %}sources{% endif %}</span>
+              <span class="meta-sep" aria-hidden="true">&middot;</span>
+              <span>Updated {{ story.last_updated }}</span>
+            </div>
+            <h2>
+              <a class="story-link" href="{{ url_for('story_detail', story_id=story.id) }}">{{ story.headline }}</a>
+            </h2>
+            {% if story.tldr %}
+              <p class="summary-copy">{{ story.tldr }}</p>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </section>
+
+      <div id="feed-status" class="feed-status" data-next-offset="{{ next_offset }}" data-has-more="{{ 'true' if has_more else 'false' }}">
+        <div id="feed-skeleton" class="skeleton-grid" aria-hidden="true">
+          <div class="skeleton-card">
+            <div class="skeleton-line skeleton-line--short"></div>
+            <div class="skeleton-line skeleton-line--title"></div>
+            <div class="skeleton-line"></div>
+          </div>
+          <div class="skeleton-card">
+            <div class="skeleton-line skeleton-line--short"></div>
+            <div class="skeleton-line skeleton-line--title"></div>
+            <div class="skeleton-line"></div>
+          </div>
+        </div>
+        {% if has_more %}
+          <button id="load-more-btn" type="button" class="load-more-btn">Load more briefings</button>
+          <div id="scroll-sentinel" aria-hidden="true"></div>
+        {% else %}
+          <p class="feed-end-note">All briefings loaded.</p>
+        {% endif %}
+      </div>
+    {% endif %}
+  {% else %}
+    <section class="empty-state" aria-label="No stories available">
+      <h2>No summarized stories yet</h2>
+      <p class="summary-copy">Run the ingestion and summarization pipeline to populate today's briefing.</p>
+    </section>
+  {% endif %}
+
+  {% if rest and has_more %}
+    <script>
+      (function () {
+        const feed = document.getElementById("more-feed");
+        const statusEl = document.getElementById("feed-status");
+        const skeleton = document.getElementById("feed-skeleton");
+        const loadBtn = document.getElementById("load-more-btn");
+        const sentinel = document.getElementById("scroll-sentinel");
+        if (!feed || !statusEl) return;
+
+        let nextOffset = Number(statusEl.dataset.nextOffset || "0");
+        let hasMore = statusEl.dataset.hasMore === "true";
+        let loading = false;
+
+        function buildCard(story) {
+          const article = document.createElement("article");
+          article.className = "feed-item";
+
+          if (story.image_url && (story.image_url.startsWith("https://") || story.image_url.startsWith("http://"))) {
+            const mediaLink = document.createElement("a");
+            mediaLink.className = "story-media feed-media";
+            mediaLink.href = story.url;
+            mediaLink.tabIndex = -1;
+            mediaLink.setAttribute("aria-hidden", "true");
+
+            const img = document.createElement("img");
+            img.src = story.image_url;
+            img.alt = story.headline || "";
+            img.loading = "lazy";
+            img.addEventListener("error", function () {
+              mediaLink.style.display = "none";
+            });
+            mediaLink.appendChild(img);
+            article.appendChild(mediaLink);
+          }
+
+          const meta = document.createElement("div");
+          meta.className = "meta-row";
+          if (story.category) {
+            const cat = document.createElement("span");
+            cat.className = "cat-label";
+            cat.textContent = story.category;
+            meta.appendChild(cat);
+
+            const sep1 = document.createElement("span");
+            sep1.className = "meta-sep";
+            sep1.setAttribute("aria-hidden", "true");
+            sep1.textContent = "/";
+            meta.appendChild(sep1);
+          }
+
+          const srcCount = document.createElement("span");
+          srcCount.textContent = story.article_count === 1 ? "1 source" : story.article_count + " sources";
+          meta.appendChild(srcCount);
+
+          const sep2 = document.createElement("span");
+          sep2.className = "meta-sep";
+          sep2.setAttribute("aria-hidden", "true");
+          sep2.textContent = "·";
+          meta.appendChild(sep2);
+
+          const updated = document.createElement("span");
+          updated.textContent = "Updated " + (story.last_updated || "");
+          meta.appendChild(updated);
+          article.appendChild(meta);
+
+          const h2 = document.createElement("h2");
+          const link = document.createElement("a");
+          link.className = "story-link";
+          link.href = story.url;
+          link.textContent = story.headline || "Untitled story";
+          h2.appendChild(link);
+          article.appendChild(h2);
+
+          if (story.tldr) {
+            const p = document.createElement("p");
+            p.className = "summary-copy";
+            p.textContent = story.tldr;
+            article.appendChild(p);
+          }
+
+          return article;
+        }
+
+        function markComplete() {
+          hasMore = false;
+          if (loadBtn) loadBtn.remove();
+          if (sentinel) sentinel.remove();
+          const note = document.createElement("p");
+          note.className = "feed-end-note";
+          note.textContent = "All briefings loaded.";
+          statusEl.appendChild(note);
+        }
+
+        async function loadMore() {
+          if (loading || !hasMore) return;
+          loading = true;
+          if (skeleton) skeleton.classList.add("is-visible");
+          if (loadBtn) loadBtn.disabled = true;
+
+          try {
+            const resp = await fetch("/api/stories?offset=" + encodeURIComponent(nextOffset));
+            if (!resp.ok) throw new Error("Failed to load stories");
+            const data = await resp.json();
+            if (loadBtn) loadBtn.textContent = "Load more briefings";
+            const items = Array.isArray(data.stories) ? data.stories : [];
+            for (const story of items) {
+              feed.appendChild(buildCard(story));
+            }
+            nextOffset = Number(data.next_offset ?? nextOffset + items.length);
+            if (!data.has_more || items.length === 0) {
+              markComplete();
+            }
+          } catch (_err) {
+            if (loadBtn) {
+              loadBtn.textContent = "Could not load more. Retry";
+              loadBtn.disabled = false;
+            }
+          } finally {
+            loading = false;
+            if (skeleton) skeleton.classList.remove("is-visible");
+            if (loadBtn && hasMore) {
+              loadBtn.disabled = false;
+              if (loadBtn.textContent === "Load more briefings") {
+                loadBtn.textContent = "Load more briefings";
+              }
+            }
+          }
+        }
+
+        if (loadBtn) {
+          loadBtn.addEventListener("click", loadMore);
+        }
+
+        if ("IntersectionObserver" in window && sentinel) {
+          const observer = new IntersectionObserver(
+            function (entries) {
+              if (entries.some(function (entry) { return entry.isIntersecting; })) {
+                loadMore();
+              }
+            },
+            { rootMargin: "300px 0px" }
+          );
+          observer.observe(sentinel);
+        }
+      })();
+    </script>
+  {% endif %}
+{% endblock %}
