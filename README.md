@@ -224,6 +224,9 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 | `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
 | `GET /api/stories?offset=12&limit=12` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`) powering infinite scroll. |
 
+- **Infinite Scroll Behavior:** `/` renders the first **12** stories (`1` lead + `3` rail + `8` archive cards), then uses `IntersectionObserver` (`300px` root margin) with a manual **Load more briefings** fallback and text-shaped skeleton placeholders.
+- **Citation Jumps:** Clicking superscript markers like `[1]` `[2]` scrolls directly to `#source-1` / `#source-2` and highlights the matching publisher row.
+
 <details>
 <summary><b>Sample JSON Schema</b> (Story Briefing & API Card)</summary>
 
