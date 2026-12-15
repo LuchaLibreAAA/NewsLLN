@@ -244,6 +244,15 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 
 </details>
 
+<details>
+<summary><b>LLM Prompt Contracts & Resilient JSON Parsing</b> (<code>app/summarize.py</code>)</summary>
+
+- **Article Pass:** Instructs Gemini to use *only* the supplied title and body, returning `{"headline": "...", "bullets": ["...", "...", "..."]}`.
+- **Story Pass:** Single-article stories copy their article summary with zero extra LLM calls; stories with 2+ articles pass labeled `[a1]`, `[a2]` summaries to synthesize `headline`, `tldr`, cited `bullets`, and `disagreements`, saving `id_map` for clickable source links.
+- **3-Stage Parser (`parse_json_reply`):** Tries `json.loads()`, strips ```` ```json ```` markdown fences if present, and falls back to extracting the outermost `{ ... }` JSON object.
+
+</details>
+
 ---
 
 ## 📂 Project Structure
