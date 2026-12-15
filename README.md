@@ -312,7 +312,7 @@ NewsLLN/
 
 - **Home page shows `"No summarized stories yet"`:** Run `python -m app.pipeline` first after adding `GEMINI_API_KEY` to `news_app/.env` (`list_stories()` only shows stories that have a generated `summary_json`).
 - **Gemini `404 NOT_FOUND` on older model IDs:** Keep `MODEL_NAME=gemini-3.5-flash-lite` in `.env` (some older models are unavailable to new API keys).
-- **PowerShell `Activate.ps1` blocked:** Run directly with `.env\Scripts\python.exe -m app.pipeline` and `.env\Scripts\python.exe -m app.web` without needing script activation.
+- **PowerShell `Activate.ps1` blocked:** Run directly with `.\venv\Scripts\python.exe -m app.pipeline` and `.\venv\Scripts\python.exe -m app.web` without needing script activation.
 - **Only 30 articles summarized per run:** Increase `MAX_ARTICLES_PER_RUN` in `.env` or run `python -m app.pipeline` multiple times; existing summaries are preserved.
 
 </details>
