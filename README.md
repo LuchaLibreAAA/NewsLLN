@@ -206,6 +206,16 @@ pytest -v
 
 ---
 
+## 🧩 Story Clustering Logic
+
+Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) without heavy embedding dependencies:
+
+1. **Tokenization (`keywords`):** Lowercases titles, strips punctuation, drops common stop words (`the`, `and`, `for`, `with`, etc.), and discards words shorter than **4 characters**.
+2. **Comparison (`similarity`):** Computes Jaccard similarity (`|A ∩ B| / |A ∪ B|`) against story-assigned articles from the last **48 hours**.
+3. **Assignment (`cluster_articles`):** Attaches an article to the best-matching story if similarity is **`>= 0.35`**; otherwise creates a new story and updates `article_count` and `last_updated`.
+
+---
+
 ## 🌐 Web Routes & API
 
 | Route | Type | Description |
