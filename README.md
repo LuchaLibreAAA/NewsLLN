@@ -52,6 +52,31 @@ flowchart LR
     I["⏱️ app/scheduler.py<br/>APScheduler (30m)"] -. triggers .-> B
 ```
 
+<details>
+<summary><b>End-to-End Sequence Diagram</b> (Ingestion → Clustering → Infinite Scroll)</summary>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as ⏱️ Scheduler / CLI
+    participant I as 📥 Ingest & Extract
+    participant DB as 🗄️ SQLite
+    participant G as ✨ Gemini API
+    participant W as 🌐 Flask UI
+
+    S->>I: Run ingest_all() across 8 RSS feeds
+    I->>DB: Save article body (≤3000 chars) & image_url
+    S->>G: Summarize up to MAX_ARTICLES_PER_RUN articles
+    G-->>DB: Store 3-bullet article summary_json
+    S->>DB: Cluster unassigned articles (48h Jaccard ≥ 0.35)
+    S->>G: Synthesize multi-source stories with id_map
+    G-->>DB: Store story TL;DR, bullets & disagreements
+    W->>DB: Load initial 12 stories on GET /
+    W->>DB: Load next pages via GET /api/stories?offset=...
+```
+
+</details>
+
 ---
 
 ## 📡 RSS Feed Roster
