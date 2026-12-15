@@ -99,6 +99,21 @@ sequenceDiagram
 
 ---
 
+## 🎨 Editorial Design System
+
+| Token | Value | Role |
+|---|---|---|
+| **Newsprint** | `#F9F8F6` | Page canvas background |
+| **Paper White** | `#FFFFFF` | Quiet inset briefing & difference boxes |
+| **Ink** | `#121212` | Primary headlines, body copy, and masthead |
+| **Charcoal** | `#625F5A` | Secondary summaries and tabular metadata |
+| **Vermilion** | `#D9381E` | Lead markers, hover/focus underlines, citation focus, and left rules |
+| **Hairline Rule** | `rgba(18, 18, 18, 0.10)` | Story boundaries and vertical rail dividers |
+
+- **Typography:** `Newsreader` (headlines & masthead), `Inter` (briefings & takeaways, max `65ch`), and `JetBrains Mono` (`tabular-nums` metadata and source badges).
+
+---
+
 ## 🛠️ Tech Stack
 
 | Layer | Technology | Purpose |
