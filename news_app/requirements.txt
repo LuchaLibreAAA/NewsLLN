@@ -1,0 +1,8 @@
+feedparser
+requests
+trafilatura
+google-genai
+python-dotenv
+Flask
+APScheduler
+pytest

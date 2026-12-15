@@ -1,0 +1,8 @@
+.env
+news_app/.env
+news_app/data/
+news_app/venv/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+news_app/.pytest_cache/
