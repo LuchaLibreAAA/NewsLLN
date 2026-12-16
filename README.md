@@ -192,6 +192,14 @@ python -m app.pipeline
 python -m app.web
 ```
 
+Example pipeline output:
+```text
+Ingested 37 new articles.
+Summarized 30 articles.
+Created 36 new stories.
+Summarized 30 stories.
+```
+
 ### 4. Run on a 30-Minute Schedule *(Optional)*
 
 ```powershell
