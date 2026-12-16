@@ -253,6 +253,14 @@ pytest -v
 
 ---
 
+## 🖼️ Image Extraction & Rendering
+
+- **Primary Source (`og:image`):** `app/ingest.py` calls `trafilatura.extract_metadata()` on the downloaded article HTML to pick up high-resolution publisher photos.
+- **RSS Fallback:** If HTML metadata has no image, ingestion checks RSS `media_content`, `media_thumbnail`, and `enclosures`.
+- **URL Validation & UI Fallback:** Only `http://` and `https://` URLs are stored and rendered, and `onerror` handlers hide broken hotlinks instead of showing broken-image boxes.
+
+---
+
 ## 🧩 Story Clustering Logic
 
 Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) without heavy embedding dependencies:
