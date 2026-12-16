@@ -206,6 +206,12 @@ Summarized 30 stories.
 python -m app.scheduler
 ```
 
+| Command | Purpose |
+|---|---|
+| `python -m app.pipeline` | Run ingest → summarize → cluster → synthesize once |
+| `python -m app.web` | Serve the Flask newspaper UI on `http://127.0.0.1:5000` |
+| `python -m app.scheduler` | Run `run_pipeline()` immediately, then every 30 minutes |
+
 ### 5. Run Tests
 
 ```powershell
