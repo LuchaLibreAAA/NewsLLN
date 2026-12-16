@@ -140,6 +140,35 @@ sequenceDiagram
 | **`articles`** | `id`, `source_id`, `url` (unique), `title`, `body`, `published_at`, `image_url`, `summary_json`, `story_id`, `created_at` | Extracted article text, photo URL, per-article summary, and story assignment |
 | **`stories`** | `id`, `title`, `category`, `summary_json`, `article_count`, `first_seen`, `last_updated`, `summarized_count` | Clustered events; re-summarizes only when `article_count > summarized_count` |
 
+```mermaid
+erDiagram
+    SOURCES ||--o{ ARTICLES : publishes
+    STORIES ||--o{ ARTICLES : groups
+    SOURCES {
+        int id PK
+        text name
+        text feed_url UK
+        text category
+    }
+    ARTICLES {
+        int id PK
+        int source_id FK
+        text url UK
+        text title
+        text image_url
+        text summary_json
+        int story_id FK
+    }
+    STORIES {
+        int id PK
+        text title
+        text category
+        text summary_json
+        int article_count
+        int summarized_count
+    }
+```
+
 </details>
 
 ---
