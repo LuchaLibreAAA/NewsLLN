@@ -10,6 +10,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
 [![Tests](https://img.shields.io/badge/pytest-7%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from multiple newsrooms, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
 
@@ -412,5 +413,5 @@ NewsLLN/
 
 <div align="center">
   <b>🗞️ Wireline</b> — <i>Facts first, sources linked.</i><br/>
-  <sub>Built with Python, Flask, SQLite, and Google Gemini • Docs: <a href="mvp.md">mvp.md</a> • <a href="implementation.md">implementation.md</a> • <a href="design.md">design.md</a></sub>
+  <sub>Built with Python, Flask, SQLite, and Google Gemini • <a href="https://github.com/LuchaLibreAAA/NewsLLN">GitHub Repository</a> • Docs: <a href="mvp.md">mvp.md</a> • <a href="implementation.md">implementation.md</a> • <a href="design.md">design.md</a></sub>
 </div>
