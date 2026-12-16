@@ -300,6 +300,26 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 }
 ```
 
+**Infinite Scroll API Response (`GET /api/stories?offset=12&limit=12`)**
+```json
+{
+  "stories": [
+    {
+      "id": 30,
+      "url": "/story/30",
+      "headline": "Example story headline",
+      "tldr": "One-sentence summary of the briefing.",
+      "category": "World",
+      "article_count": 2,
+      "last_updated": "2026-12-15 14:48:51",
+      "image_url": "https://example.com/photo.jpg"
+    }
+  ],
+  "has_more": true,
+  "next_offset": 24
+}
+```
+
 </details>
 
 <details>
