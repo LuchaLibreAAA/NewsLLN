@@ -111,6 +111,7 @@ sequenceDiagram
 | **Hairline Rule** | `rgba(18, 18, 18, 0.10)` | Story boundaries and vertical rail dividers |
 
 - **Typography:** `Newsreader` (headlines & masthead), `Inter` (briefings & takeaways, max `65ch`), and `JetBrains Mono` (`tabular-nums` metadata and source badges).
+- **Responsive Layout & Accessibility:** Collapses the asymmetric hero + rail and 2-column feed cleanly to 1 column below `820px`, uses semantic `<article>`/`<section>` landmarks, and provides `#D9381E` `:focus-visible` keyboard rings.
 
 ---
 
