@@ -95,6 +95,9 @@ sequenceDiagram
 | **BBC Business** | `Business` | `https://feeds.bbci.co.uk/news/business/rss.xml` |
 | **BBC Sport** | `Sports` | `https://feeds.bbci.co.uk/sport/rss.xml` |
 
+
+> To customize feeds, edit `FEEDS` in `news_app/app/config.py`. Each feed and article download is isolated in `try/except` with a 10-second timeout so one unreachable outlet never halts the pipeline.
+
 </details>
 
 ---
