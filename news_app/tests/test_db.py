@@ -1,0 +1,74 @@
+import json
+from pathlib import Path
+
+import app.config as cfg
+import app.db as db
+
+
+def _use_temp_db(tmp_path: Path) -> str:
+    """Point db module to an isolated temporary SQLite file and initialize it."""
+    path = str(tmp_path / "test_news.db")
+    db.DB_PATH = path
+    cfg.DB_PATH = path
+    db.init_db()
+    return path
+
+
+def test_insert_source_and_article_dedup(tmp_path: Path) -> None:
+    """Verify source reuse and article URL deduplication."""
+    orig = db.DB_PATH
+    try:
+        _use_temp_db(tmp_path)
+        sid1 = db.insert_source("BBC World", "https://example.com/bbc.xml", "World")
+        sid2 = db.insert_source("BBC World", "https://example.com/bbc.xml", "World")
+        assert sid1 == sid2
+
+        inserted = db.insert_article(
+            sid1,
+            "https://example.com/a1",
+            "Title 1",
+            "Body text",
+            "2026-12-17",
+            "https://example.com/img.jpg",
+        )
+        duplicate = db.insert_article(
+            sid1,
+            "https://example.com/a1",
+            "Title 1",
+            "Body text",
+            "2026-12-17",
+        )
+        assert inserted is True
+        assert duplicate is False
+        assert db.article_exists("https://example.com/a1") is True
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
+
+
+def test_story_lifecycle_and_pagination(tmp_path: Path) -> None:
+    """Verify story assignment, summary saving, image lookup, and offset pagination."""
+    orig = db.DB_PATH
+    try:
+        _use_temp_db(tmp_path)
+        sid = db.insert_source("The Hindu", "https://example.com/hindu.xml", "India")
+        story_ids: list[int] = []
+        for i in range(3):
+            url = f"https://example.com/art-{i}"
+            db.insert_article(sid, url, f"Story {i}", "Body", "2026-12-17", f"https://example.com/{i}.jpg")
+            st_id = db.create_story(f"Story {i}", "India")
+            art_id = db.get_articles_without_story()[0]["id"]
+            db.assign_article_to_story(int(art_id), st_id)
+            db.save_story_summary(st_id, json.dumps({"headline": f"H{i}", "tldr": f"T{i}", "bullets": []}), f"H{i}")
+            story_ids.append(st_id)
+
+        assert len(db.get_stories_needing_summary()) == 0
+        page1 = db.list_stories(2, offset=0)
+        page2 = db.list_stories(2, offset=2)
+        assert len(page1) == 2
+        assert len(page2) == 1
+        assert page1[0]["image_url"] is not None
+        assert db.get_story(story_ids[0]) is not None
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
