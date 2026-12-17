@@ -9,7 +9,7 @@
 [![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-7%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-11%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from multiple newsrooms, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
@@ -254,6 +254,8 @@ pytest -v
 
 - `tests/test_cluster.py` — validates keyword extraction, empty/identical/disjoint Jaccard edge cases, and `>= 0.35` vs `< 0.35` title clustering thresholds.
 - `tests/test_json_parse.py` — validates plain JSON, fenced ```` ```json ```` replies, noisy surrounding prose, and non-JSON fallback (`None`).
+- `tests/test_db.py` — validates source deduplication, article insertion, story lifecycle, and SQLite offset pagination.
+- `tests/test_web_and_ingest.py` — validates image URL extraction/safety, `/health`, `/`, `/api/stories`, `/story/<id>`, and XSS escaping.
 - All unit tests run **100% offline** with no network or Gemini API calls.
 
 ---
@@ -283,6 +285,7 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 | `GET /` | HTML | Latest edition feed (`1` lead story, `3` supporting rail stories, `8` initial grid stories + infinite scroll). |
 | `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
 | `GET /api/stories?offset=12&limit=12` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`) powering infinite scroll. |
+| `GET /health` | JSON | Lightweight health check returning `{"status": "ok"}`. |
 
 - **Infinite Scroll Behavior:** `/` renders the first **12** stories (`1` lead + `3` rail + `8` archive cards), then uses `IntersectionObserver` (`300px` root margin) with a manual **Load more briefings** fallback and text-shaped skeleton placeholders.
 - **Citation Jumps & `id_map`:** Each story stores an `id_map` (e.g., `{"a1": 14, "a2": 19}`) so `app/web.py` resolves LLM citation IDs into sequential `[1]`, `[2]` superscript anchors pointing to `#source-1`, `#source-2`.
@@ -364,8 +367,10 @@ NewsLLN/
     │   ├── index.html          # Asymmetric newspaper feed + infinite scroll
     │   └── story.html          # Briefing detail view + citation anchors
     └── tests/
-        ├── test_cluster.py     # Keyword & Jaccard similarity tests
-        └── test_json_parse.py  # Fenced/noisy LLM JSON parsing tests
+        ├── test_cluster.py         # Keyword & Jaccard similarity tests
+        ├── test_db.py              # SQLite schema, CRUD & pagination tests
+        ├── test_json_parse.py      # Fenced/noisy LLM JSON parsing tests
+        └── test_web_and_ingest.py  # Flask routes, /health & image parsing tests
 ```
 
 ---
