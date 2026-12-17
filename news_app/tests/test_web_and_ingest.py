@@ -1,0 +1,63 @@
+import json
+from pathlib import Path
+
+import app.config as cfg
+import app.db as db
+import app.web as web
+from app.ingest import extract_image_url
+
+
+def test_extract_image_url_priority_and_safety() -> None:
+    """Verify og:image priority, RSS thumbnail fallback, and non-HTTP rejection."""
+    html = '<html><head><meta property="og:image" content="https://example.com/og.jpg"></head></html>'
+    assert extract_image_url(html, {"media_thumbnail": [{"url": "https://example.com/t.jpg"}]}) == "https://example.com/og.jpg"
+    assert extract_image_url("<html></html>", {"media_thumbnail": [{"url": "https://example.com/t.jpg"}]}) == "https://example.com/t.jpg"
+    assert extract_image_url("<html></html>", {"media_thumbnail": [{"url": "javascript:alert(1)"}]}) is None
+
+
+def test_health_and_story_routes(tmp_path: Path) -> None:
+    """Verify /health, /, /api/stories, /story/<id>, and 404 handling."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "web_test.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+
+        client = web.app.test_client()
+        health = client.get("/health")
+        assert health.status_code == 200
+        assert health.get_json() == {"status": "ok"}
+
+        assert "No summarized stories yet" in client.get("/").get_data(as_text=True)
+        assert client.get("/story/999").status_code == 404
+
+        src_id = db.insert_source("BBC World", "https://example.com/bbc.xml", "World")
+        db.insert_article(src_id, "https://example.com/1", "Title", "Body", "2026-12-17", "https://example.com/p.jpg")
+        st_id = db.create_story("Title", "World")
+        db.assign_article_to_story(1, st_id)
+        db.save_story_summary(
+            st_id,
+            json.dumps(
+                {
+                    "headline": "Headline <script>x</script>",
+                    "tldr": "Briefing text.",
+                    "bullets": [{"text": "Key point.", "sources": ["a1"]}],
+                    "disagreements": ["One outlet noted X."],
+                    "id_map": {"a1": 1},
+                }
+            ),
+            "Headline",
+        )
+
+        api = client.get("/api/stories?offset=0&limit=5").get_json()
+        assert len(api["stories"]) == 1
+        assert api["has_more"] is False
+
+        detail = client.get(f"/story/{st_id}").get_data(as_text=True)
+        assert "Where reports differ" in detail
+        assert "&lt;script&gt;x&lt;/script&gt;" in detail
+        assert "<script>x</script>" not in detail
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
