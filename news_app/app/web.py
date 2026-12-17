@@ -164,5 +164,11 @@ def story_detail(story_id: int) -> str:
     return render_template("story.html", story=story_data, sources=sources)
 
 
+@app.route("/health")
+def health() -> Any:
+    """Return service health status JSON."""
+    return jsonify({"status": "ok"})
+
+
 if __name__ == "__main__":
     app.run(debug=True)
