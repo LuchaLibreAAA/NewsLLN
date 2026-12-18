@@ -33,7 +33,7 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
 
         home_html = client.get("/").get_data(as_text=True)
         assert "No summarized stories yet" in home_html
-        assert "Soumyashis Ghosh" in home_html
+        assert "About Us" in home_html
         assert "https://github.com/LuchaLibreAAA" in home_html
 
         about_resp = client.get("/about")
