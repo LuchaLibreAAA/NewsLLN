@@ -8,6 +8,8 @@ GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
 MODEL_NAME: str = os.getenv("MODEL_NAME", "gemini-3.5-flash-lite")
 DB_PATH: str = os.getenv("DB_PATH", "data/news.db")
 MAX_ARTICLES_PER_RUN: int = int(os.getenv("MAX_ARTICLES_PER_RUN", "30"))
+REDIS_URL: str = os.getenv("REDIS_URL", "").strip()
+REDIS_TTL_SECONDS: int = int(os.getenv("REDIS_TTL_SECONDS", "1800"))
 
 FEEDS: list[dict[str, str]] = [
     {

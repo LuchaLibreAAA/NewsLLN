@@ -6,3 +6,4 @@ python-dotenv
 Flask
 APScheduler
 pytest
+redis
