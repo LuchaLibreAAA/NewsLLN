@@ -285,9 +285,18 @@ def _story_where_clause(category: str = "", query: str = "") -> tuple[str, list[
     if query:
         pattern = f"%{query.strip().lower()}%"
         clauses.append(
-            "(LOWER(COALESCE(title, '')) LIKE ? OR LOWER(COALESCE(summary_json, '')) LIKE ?)"
+            """(
+                LOWER(COALESCE(title, '')) LIKE ?
+                OR LOWER(COALESCE(summary_json, '')) LIKE ?
+                OR EXISTS (
+                    SELECT 1 FROM articles a
+                    JOIN sources s ON a.source_id = s.id
+                    WHERE a.story_id = stories.id
+                      AND (LOWER(s.name) LIKE ? OR LOWER(a.title) LIKE ?)
+                )
+            )"""
         )
-        params.extend([pattern, pattern])
+        params.extend([pattern, pattern, pattern, pattern])
     return " AND ".join(clauses), params
 
 
