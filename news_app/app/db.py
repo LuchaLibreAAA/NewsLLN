@@ -275,27 +275,75 @@ def save_story_summary(story_id: int, summary_json: str, title: str) -> None:
         conn.close()
 
 
-def count_summarized_stories() -> int:
-    """Return total count of stories that have a generated summary_json."""
+def _story_where_clause(category: str = "", query: str = "") -> tuple[str, list[str]]:
+    """Build parameterized WHERE clause and bind values for summarized story queries."""
+    clauses = ["summary_json IS NOT NULL", "summary_json != ''"]
+    params: list[str] = []
+    if category:
+        clauses.append("LOWER(COALESCE(category, '')) = LOWER(?)")
+        params.append(category.strip())
+    if query:
+        pattern = f"%{query.strip().lower()}%"
+        clauses.append(
+            "(LOWER(COALESCE(title, '')) LIKE ? OR LOWER(COALESCE(summary_json, '')) LIKE ?)"
+        )
+        params.extend([pattern, pattern])
+    return " AND ".join(clauses), params
+
+
+def count_articles() -> int:
+    """Return total count of ingested articles."""
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT COUNT(*) AS cnt FROM articles").fetchone()
+        return int(row["cnt"]) if row is not None else 0
+    finally:
+        conn.close()
+
+
+def list_categories() -> list[str]:
+    """Return distinct non-empty categories for summarized stories."""
+    conn = get_conn()
+    try:
+        rows = conn.execute(
+            """
+            SELECT DISTINCT category FROM stories
+            WHERE summary_json IS NOT NULL AND summary_json != ''
+              AND category IS NOT NULL AND category != ''
+            ORDER BY category ASC
+            """
+        ).fetchall()
+        return [str(r["category"]) for r in rows]
+    finally:
+        conn.close()
+
+
+def count_summarized_stories(category: str = "", query: str = "") -> int:
+    """Return total count of summarized stories matching optional filters."""
+    where_sql, params = _story_where_clause(category, query)
     conn = get_conn()
     try:
         row = conn.execute(
-            """
-            SELECT COUNT(*) AS cnt FROM stories
-            WHERE summary_json IS NOT NULL AND summary_json != ''
-            """
+            f"SELECT COUNT(*) AS cnt FROM stories WHERE {where_sql}",
+            tuple(params),
         ).fetchone()
         return int(row["cnt"]) if row is not None else 0
     finally:
         conn.close()
 
 
-def list_stories(limit: int, offset: int = 0) -> list[sqlite3.Row]:
+def list_stories(
+    limit: int,
+    offset: int = 0,
+    category: str = "",
+    query: str = "",
+) -> list[sqlite3.Row]:
     """Return summarized stories ordered by newest last_updated first."""
+    where_sql, params = _story_where_clause(category, query)
     conn = get_conn()
     try:
         return conn.execute(
-            """
+            f"""
             SELECT stories.*,
                    (
                      SELECT a.image_url
@@ -307,11 +355,11 @@ def list_stories(limit: int, offset: int = 0) -> list[sqlite3.Row]:
                      LIMIT 1
                    ) AS image_url
             FROM stories
-            WHERE summary_json IS NOT NULL AND summary_json != ''
+            WHERE {where_sql}
             ORDER BY last_updated DESC, id DESC
             LIMIT ? OFFSET ?
             """,
-            (limit, offset),
+            (*params, limit, offset),
         ).fetchall()
     finally:
         conn.close()

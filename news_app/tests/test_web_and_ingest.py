@@ -66,6 +66,17 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
         assert len(api["stories"]) == 1
         assert api["has_more"] is False
 
+        cat_match = client.get("/api/stories?category=World").get_json()
+        assert len(cat_match["stories"]) == 1
+        cat_miss = client.get("/api/stories?category=Sports").get_json()
+        assert len(cat_miss["stories"]) == 0
+        q_match = client.get("/api/stories?q=Briefing").get_json()
+        assert len(q_match["stories"]) == 1
+
+        st = client.get("/api/status").get_json()
+        assert st["story_count"] == 1
+        assert st["article_count"] == 1
+
         detail = client.get(f"/story/{st_id}").get_data(as_text=True)
         assert "Where reports differ" in detail
         assert "&lt;script&gt;x&lt;/script&gt;" in detail

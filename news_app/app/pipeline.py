@@ -6,12 +6,12 @@ from app.summarize import summarize_articles, summarize_stories
 from app.web import warm_feed_cache
 
 
-def run_pipeline() -> None:
+def run_pipeline(article_limit: int | None = None) -> None:
     """Run all steps once, in order, and print counts."""
     init_db()
     ingested = ingest_all()
     print(f"Ingested {ingested} new articles.")
-    summarized_articles = summarize_articles()
+    summarized_articles = summarize_articles(limit=article_limit)
     print(f"Summarized {summarized_articles} articles.")
     new_stories = cluster_articles()
     print(f"Created {new_stories} new stories.")

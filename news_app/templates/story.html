@@ -4,12 +4,21 @@
 
 {% block content %}
   <div class="briefing-column">
-    <a class="back-link" href="{{ url_for('index') }}">
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d="M10.5 3.5L6 8l4.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
-      </svg>
-      <span>Back to stories</span>
-    </a>
+    <div class="story-actions">
+      <a class="back-link" href="{{ url_for('index') }}" style="margin-bottom: 0;">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d="M10.5 3.5L6 8l4.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span>Back to stories</span>
+      </a>
+
+      <div class="view-toggle">
+        <button id="mode-full" type="button" class="action-btn action-btn--active">Full briefing</button>
+        <button id="mode-tldr" type="button" class="action-btn">TL;DR only</button>
+        <button id="detail-save-btn" type="button" class="save-btn">Save</button>
+        <button id="copy-link-btn" type="button" class="action-btn">Copy link</button>
+      </div>
+    </div>
 
     <article>
       <header class="story-header">
@@ -40,7 +49,7 @@
       </section>
 
       {% if story.bullets %}
-        <section class="takeaways-section" aria-labelledby="takeaways-heading">
+        <section id="takeaways-section" class="takeaways-section" aria-labelledby="takeaways-heading">
           <h2 id="takeaways-heading" class="section-heading">Key takeaways</h2>
           <ul class="takeaways-list">
             {% for bullet in story.bullets %}
@@ -53,7 +62,7 @@
       {% endif %}
 
       {% if story.disagreements %}
-        <section class="diff-section" aria-labelledby="diff-heading">
+        <section id="diff-section" class="diff-section" aria-labelledby="diff-heading">
           <h2 id="diff-heading" class="section-heading">Where reports differ</h2>
           <ul class="diff-list">
             {% for item in story.disagreements %}
@@ -79,4 +88,76 @@
       </section>
     </article>
   </div>
+
+  <script>
+    (function () {
+      const SAVED_KEY = "wireline_saved_stories";
+      const storyCard = {{ {
+        "id": story.id,
+        "url": url_for("story_detail", story_id=story.id),
+        "headline": story.headline,
+        "tldr": story.tldr,
+        "category": story.category,
+        "article_count": story.article_count,
+        "last_updated": story.last_updated,
+        "image_url": story.image_url,
+      }|tojson }};
+
+      const modeFull = document.getElementById("mode-full");
+      const modeTldr = document.getElementById("mode-tldr");
+      const takeaways = document.getElementById("takeaways-section");
+      const diff = document.getElementById("diff-section");
+      const saveBtn = document.getElementById("detail-save-btn");
+      const copyBtn = document.getElementById("copy-link-btn");
+
+      function setMode(compact) {
+        if (takeaways) takeaways.style.display = compact ? "none" : "";
+        if (diff) diff.style.display = compact ? "none" : "";
+        if (modeFull) modeFull.classList.toggle("action-btn--active", !compact);
+        if (modeTldr) modeTldr.classList.toggle("action-btn--active", compact);
+      }
+
+      if (modeFull) modeFull.addEventListener("click", function () { setMode(false); });
+      if (modeTldr) modeTldr.addEventListener("click", function () { setMode(true); });
+
+      function refreshSave() {
+        try {
+          const map = JSON.parse(localStorage.getItem(SAVED_KEY) || "{}");
+          const saved = Boolean(map[String(storyCard.id)]);
+          if (saveBtn) {
+            saveBtn.textContent = saved ? "Saved" : "Save";
+            saveBtn.classList.toggle("save-btn--saved", saved);
+          }
+        } catch (_e) {}
+      }
+
+      if (saveBtn) {
+        saveBtn.addEventListener("click", function () {
+          try {
+            const map = JSON.parse(localStorage.getItem(SAVED_KEY) || "{}");
+            const id = String(storyCard.id);
+            if (map[id]) {
+              delete map[id];
+            } else {
+              map[id] = storyCard;
+            }
+            localStorage.setItem(SAVED_KEY, JSON.stringify(map));
+            refreshSave();
+          } catch (_e) {}
+        });
+      }
+
+      if (copyBtn) {
+        copyBtn.addEventListener("click", async function () {
+          try {
+            await navigator.clipboard.writeText(window.location.href);
+            copyBtn.textContent = "Copied!";
+            setTimeout(function () { copyBtn.textContent = "Copy link"; }, 1800);
+          } catch (_e) {}
+        });
+      }
+
+      refreshSave();
+    })();
+  </script>
 {% endblock %}

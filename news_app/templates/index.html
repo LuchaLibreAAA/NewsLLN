@@ -3,290 +3,339 @@
 {% block title %}Wireline — Latest Briefing{% endblock %}
 
 {% block content %}
-  {% if stories %}
-    {% set lead = stories[0] %}
-    {% set supporting = stories[1:4] %}
-    {% set rest = stories[4:] %}
+  <section class="toolbar" aria-label="Filter and search briefings">
+    <div id="cat-tabs" class="cat-tabs" role="tablist" aria-label="Categories">
+      <button type="button" class="cat-tab{% if not active_category %} cat-tab--active{% endif %}" data-category="" role="tab" aria-selected="{{ 'true' if not active_category else 'false' }}">All</button>
+      {% for cat in categories %}
+        <button type="button" class="cat-tab{% if active_category|lower == cat|lower %} cat-tab--active{% endif %}" data-category="{{ cat }}" role="tab" aria-selected="{{ 'true' if active_category|lower == cat|lower else 'false' }}">{{ cat }}</button>
+      {% endfor %}
+      <button id="saved-tab" type="button" class="cat-tab" data-category="__saved__" role="tab" aria-selected="false">Saved (0)</button>
+    </div>
 
-    <section class="edition-hero" aria-label="Lead briefing">
-      <article class="lead-story">
-        {% if lead.image_url %}
-          <a class="story-media lead-media" href="{{ url_for('story_detail', story_id=lead.id) }}" tabindex="-1" aria-hidden="true">
-            <img src="{{ lead.image_url }}" alt="{{ lead.headline }}" onerror="this.parentElement.style.display='none'">
-          </a>
-        {% endif %}
-        <div class="meta-row">
-          {% if lead.category %}
-            <span class="cat-label cat-label--lead">{{ lead.category }}</span>
-            <span class="meta-sep" aria-hidden="true">/</span>
+    <div class="toolbar-actions">
+      <div class="search-box">
+        <input id="search-input" class="search-input" type="search" value="{{ search_query }}" placeholder="Search briefings..." aria-label="Search briefings">
+        <button id="search-clear" class="search-clear" type="button" aria-label="Clear search"{% if not search_query %} hidden{% endif %}>&times;</button>
+      </div>
+      <button id="sync-btn" class="sync-btn" type="button" title="Fetch and summarize new articles">
+        <span id="sync-btn-label">{% if is_syncing %}Syncing...{% else %}Refresh news{% endif %}</span>
+      </button>
+      <span id="edition-stats" class="status-pill">
+        {{ total_stories }} {% if total_stories == 1 %}briefing{% else %}briefings{% endif %}
+        {% if redis_status == 'connected' %} &middot; Redis{% endif %}
+      </span>
+    </div>
+  </section>
+
+  <div id="feed-region">
+    {% if stories %}
+      {% set lead = stories[0] %}
+      {% set supporting = stories[1:4] %}
+      {% set rest = stories[4:] %}
+
+      <section id="edition-hero" class="edition-hero" aria-label="Lead briefing">
+        <article class="lead-story">
+          {% if lead.image_url %}
+            <a class="story-media lead-media" href="{{ url_for('story_detail', story_id=lead.id) }}" tabindex="-1" aria-hidden="true">
+              <img src="{{ lead.image_url }}" alt="{{ lead.headline }}" onerror="this.parentElement.style.display='none'">
+            </a>
           {% endif %}
-          <span>{{ lead.article_count }} {% if lead.article_count == 1 %}source{% else %}sources{% endif %}</span>
-          <span class="meta-sep" aria-hidden="true">&middot;</span>
-          <span>Updated {{ lead.last_updated }}</span>
-        </div>
-        <h2>
-          <a class="story-link" href="{{ url_for('story_detail', story_id=lead.id) }}">{{ lead.headline }}</a>
-        </h2>
-        {% if lead.tldr %}
-          <p class="summary-copy">{{ lead.tldr }}</p>
-        {% endif %}
-      </article>
+          <div class="meta-row">
+            {% if lead.category %}
+              <span class="cat-label cat-label--lead">{{ lead.category }}</span>
+              <span class="meta-sep" aria-hidden="true">/</span>
+            {% endif %}
+            <span>{{ lead.article_count }} {% if lead.article_count == 1 %}source{% else %}sources{% endif %}</span>
+            <span class="meta-sep" aria-hidden="true">&middot;</span>
+            <span>Updated {{ lead.last_updated }}</span>
+          </div>
+          <h2>
+            <a class="story-link" href="{{ url_for('story_detail', story_id=lead.id) }}">{{ lead.headline }}</a>
+          </h2>
+          {% if lead.tldr %}
+            <p class="summary-copy">{{ lead.tldr }}</p>
+          {% endif %}
+          <div class="card-footer">
+            <button type="button" class="save-btn" data-save-story="{{ lead.id }}" data-story-json="{{ lead|tojson|forceescape }}">Save</button>
+          </div>
+        </article>
 
-      {% if supporting %}
-        <div class="supporting-rail" aria-label="Supporting stories">
-          {% for story in supporting %}
-            <article class="rail-item">
-              <div class="rail-row{% if not story.image_url %} rail-row--no-img{% endif %}">
-                <div class="rail-text">
-                  <div class="meta-row">
-                    {% if story.category %}
-                      <span class="cat-label">{{ story.category }}</span>
-                      <span class="meta-sep" aria-hidden="true">/</span>
+        {% if supporting %}
+          <div class="supporting-rail" aria-label="Supporting stories">
+            {% for story in supporting %}
+              <article class="rail-item">
+                <div class="rail-row{% if not story.image_url %} rail-row--no-img{% endif %}">
+                  <div class="rail-text">
+                    <div class="meta-row">
+                      {% if story.category %}
+                        <span class="cat-label">{{ story.category }}</span>
+                        <span class="meta-sep" aria-hidden="true">/</span>
+                      {% endif %}
+                      <span>{{ story.article_count }} {% if story.article_count == 1 %}source{% else %}sources{% endif %}</span>
+                      <span class="meta-sep" aria-hidden="true">&middot;</span>
+                      <span>Updated {{ story.last_updated }}</span>
+                    </div>
+                    <h2>
+                      <a class="story-link" href="{{ url_for('story_detail', story_id=story.id) }}">{{ story.headline }}</a>
+                    </h2>
+                    {% if story.tldr %}
+                      <p class="summary-copy">{{ story.tldr }}</p>
                     {% endif %}
-                    <span>{{ story.article_count }} {% if story.article_count == 1 %}source{% else %}sources{% endif %}</span>
-                    <span class="meta-sep" aria-hidden="true">&middot;</span>
-                    <span>Updated {{ story.last_updated }}</span>
+                    <div class="card-footer">
+                      <button type="button" class="save-btn" data-save-story="{{ story.id }}" data-story-json="{{ story|tojson|forceescape }}">Save</button>
+                    </div>
                   </div>
-                  <h2>
-                    <a class="story-link" href="{{ url_for('story_detail', story_id=story.id) }}">{{ story.headline }}</a>
-                  </h2>
-                  {% if story.tldr %}
-                    <p class="summary-copy">{{ story.tldr }}</p>
+                  {% if story.image_url %}
+                    <a class="story-media rail-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
+                      <img src="{{ story.image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="this.parentElement.style.display='none'">
+                    </a>
                   {% endif %}
                 </div>
-                {% if story.image_url %}
-                  <a class="story-media rail-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
-                    <img src="{{ story.image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="this.parentElement.style.display='none'">
-                  </a>
+              </article>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </section>
+
+      {% if rest or has_more %}
+        <div id="more-divider" class="section-divider-label">More briefings</div>
+        <section id="more-feed" class="feed-grid" aria-label="More briefings">
+          {% for story in rest %}
+            <article class="feed-item">
+              {% if story.image_url %}
+                <a class="story-media feed-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
+                  <img src="{{ story.image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="this.parentElement.style.display='none'">
+                </a>
+              {% endif %}
+              <div class="meta-row">
+                {% if story.category %}
+                  <span class="cat-label">{{ story.category }}</span>
+                  <span class="meta-sep" aria-hidden="true">/</span>
                 {% endif %}
+                <span>{{ story.article_count }} {% if story.article_count == 1 %}source{% else %}sources{% endif %}</span>
+                <span class="meta-sep" aria-hidden="true">&middot;</span>
+                <span>Updated {{ story.last_updated }}</span>
+              </div>
+              <h2>
+                <a class="story-link" href="{{ url_for('story_detail', story_id=story.id) }}">{{ story.headline }}</a>
+              </h2>
+              {% if story.tldr %}
+                <p class="summary-copy">{{ story.tldr }}</p>
+              {% endif %}
+              <div class="card-footer">
+                <button type="button" class="save-btn" data-save-story="{{ story.id }}" data-story-json="{{ story|tojson|forceescape }}">Save</button>
               </div>
             </article>
           {% endfor %}
+        </section>
+
+        <div id="feed-status" class="feed-status" data-next-offset="{{ next_offset }}" data-has-more="{{ 'true' if has_more else 'false' }}">
+          <div id="feed-skeleton" class="skeleton-grid" aria-hidden="true">
+            <div class="skeleton-card">
+              <div class="skeleton-line skeleton-line--short"></div>
+              <div class="skeleton-line skeleton-line--title"></div>
+              <div class="skeleton-line"></div>
+            </div>
+            <div class="skeleton-card">
+              <div class="skeleton-line skeleton-line--short"></div>
+              <div class="skeleton-line skeleton-line--title"></div>
+              <div class="skeleton-line"></div>
+            </div>
+          </div>
+          {% if has_more %}
+            <button id="load-more-btn" type="button" class="load-more-btn">Load more briefings</button>
+            <p id="cache-note" class="feed-end-note" aria-live="polite"></p>
+            <div id="scroll-sentinel" aria-hidden="true"></div>
+          {% else %}
+            <p class="feed-end-note">All briefings loaded.</p>
+          {% endif %}
         </div>
       {% endif %}
-    </section>
-
-    {% if rest or has_more %}
-      <div class="section-divider-label">More briefings</div>
-      <section id="more-feed" class="feed-grid" aria-label="More briefings">
-        {% for story in rest %}
-          <article class="feed-item">
-            {% if story.image_url %}
-              <a class="story-media feed-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
-                <img src="{{ story.image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="this.parentElement.style.display='none'">
-              </a>
-            {% endif %}
-            <div class="meta-row">
-              {% if story.category %}
-                <span class="cat-label">{{ story.category }}</span>
-                <span class="meta-sep" aria-hidden="true">/</span>
-              {% endif %}
-              <span>{{ story.article_count }} {% if story.article_count == 1 %}source{% else %}sources{% endif %}</span>
-              <span class="meta-sep" aria-hidden="true">&middot;</span>
-              <span>Updated {{ story.last_updated }}</span>
-            </div>
-            <h2>
-              <a class="story-link" href="{{ url_for('story_detail', story_id=story.id) }}">{{ story.headline }}</a>
-            </h2>
-            {% if story.tldr %}
-              <p class="summary-copy">{{ story.tldr }}</p>
-            {% endif %}
-          </article>
-        {% endfor %}
+    {% else %}
+      <section id="empty-state" class="empty-state" aria-label="No stories available">
+        <h2>No summarized stories yet</h2>
+        <p id="empty-msg" class="summary-copy">
+          {% if is_syncing %}
+            Fetching RSS feeds and generating today's briefings now. This page updates automatically when stories are ready.
+          {% elif search_query or active_category %}
+            No briefings matched your current filter. Try clearing the search or choosing another category.
+          {% else %}
+            Click <strong>Refresh news</strong> above or run the pipeline to populate today's briefing.
+          {% endif %}
+        </p>
       </section>
-
-      <div id="feed-status" class="feed-status" data-next-offset="{{ next_offset }}" data-has-more="{{ 'true' if has_more else 'false' }}">
-        <div id="feed-skeleton" class="skeleton-grid" aria-hidden="true">
-          <div class="skeleton-card">
-            <div class="skeleton-line skeleton-line--short"></div>
-            <div class="skeleton-line skeleton-line--title"></div>
-            <div class="skeleton-line"></div>
-          </div>
-          <div class="skeleton-card">
-            <div class="skeleton-line skeleton-line--short"></div>
-            <div class="skeleton-line skeleton-line--title"></div>
-            <div class="skeleton-line"></div>
-          </div>
-        </div>
-        {% if has_more %}
-          <button id="load-more-btn" type="button" class="load-more-btn">Load more briefings</button>
-          <p id="cache-note" class="feed-end-note" aria-live="polite"></p>
-          <div id="scroll-sentinel" aria-hidden="true"></div>
-        {% else %}
-          <p class="feed-end-note">All briefings loaded.</p>
-        {% endif %}
-      </div>
     {% endif %}
-  {% else %}
-    <section class="empty-state" aria-label="No stories available">
-      <h2>No summarized stories yet</h2>
-      <p class="summary-copy">Run the ingestion and summarization pipeline to populate today's briefing.</p>
-    </section>
-  {% endif %}
+  </div>
 
-  {% if has_more %}
-    <script>
-      (function () {
-        const feed = document.getElementById("more-feed");
-        const statusEl = document.getElementById("feed-status");
-        const skeleton = document.getElementById("feed-skeleton");
-        const loadBtn = document.getElementById("load-more-btn");
-        const cacheNote = document.getElementById("cache-note");
-        const sentinel = document.getElementById("scroll-sentinel");
-        if (!feed || !statusEl) return;
+  <script>
+    (function () {
+      const SAVED_KEY = "wireline_saved_stories";
+      const feedRegion = document.getElementById("feed-region");
+      const catTabsEl = document.getElementById("cat-tabs");
+      const savedTab = document.getElementById("saved-tab");
+      const searchInput = document.getElementById("search-input");
+      const syncBtn = document.getElementById("sync-btn");
+      const syncBtnLabel = document.getElementById("sync-btn-label");
+      const statsEl = document.getElementById("edition-stats");
 
-        let nextOffset = Number(statusEl.dataset.nextOffset || "0");
-        let hasMore = statusEl.dataset.hasMore === "true";
-        let loading = false;
-        let scrollScheduled = false;
+      let activeCategory = {{ active_category|tojson }};
+      let activeQuery = {{ search_query|tojson }};
+      let nextOffset = Number({{ next_offset|tojson }});
+      let hasMore = Boolean({{ has_more|tojson }});
+      let loading = false;
+      let scrollScheduled = false;
+      let searchTimer = null;
+      let observer = null;
 
-        function buildCard(story) {
-          const article = document.createElement("article");
-          article.className = "feed-item";
-
-          if (story.image_url && (story.image_url.startsWith("https://") || story.image_url.startsWith("http://"))) {
-            const mediaLink = document.createElement("a");
-            mediaLink.className = "story-media feed-media";
-            mediaLink.href = story.url;
-            mediaLink.tabIndex = -1;
-            mediaLink.setAttribute("aria-hidden", "true");
-
-            const img = document.createElement("img");
-            img.src = story.image_url;
-            img.alt = story.headline || "";
-            img.loading = "lazy";
-            img.addEventListener("error", function () {
-              mediaLink.style.display = "none";
-            });
-            mediaLink.appendChild(img);
-            article.appendChild(mediaLink);
-          }
-
-          const meta = document.createElement("div");
-          meta.className = "meta-row";
-          if (story.category) {
-            const cat = document.createElement("span");
-            cat.className = "cat-label";
-            cat.textContent = story.category;
-            meta.appendChild(cat);
-
-            const sep1 = document.createElement("span");
-            sep1.className = "meta-sep";
-            sep1.setAttribute("aria-hidden", "true");
-            sep1.textContent = "/";
-            meta.appendChild(sep1);
-          }
-
-          const srcCount = document.createElement("span");
-          srcCount.textContent = story.article_count === 1 ? "1 source" : story.article_count + " sources";
-          meta.appendChild(srcCount);
-
-          const sep2 = document.createElement("span");
-          sep2.className = "meta-sep";
-          sep2.setAttribute("aria-hidden", "true");
-          sep2.textContent = "·";
-          meta.appendChild(sep2);
-
-          const updated = document.createElement("span");
-          updated.textContent = "Updated " + (story.last_updated || "");
-          meta.appendChild(updated);
-          article.appendChild(meta);
-
-          const h2 = document.createElement("h2");
-          const link = document.createElement("a");
-          link.className = "story-link";
-          link.href = story.url;
-          link.textContent = story.headline || "Untitled story";
-          h2.appendChild(link);
-          article.appendChild(h2);
-
-          if (story.tldr) {
-            const p = document.createElement("p");
-            p.className = "summary-copy";
-            p.textContent = story.tldr;
-            article.appendChild(p);
-          }
-
-          return article;
+      function readSavedMap() {
+        try {
+          const raw = localStorage.getItem(SAVED_KEY);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === "object" ? parsed : {};
+        } catch (_e) {
+          return {};
         }
+      }
 
-        function markComplete() {
-          hasMore = false;
-          if (loadBtn) loadBtn.remove();
-          if (sentinel) sentinel.remove();
-          const note = document.createElement("p");
-          note.className = "feed-end-note";
-          note.textContent = "All briefings loaded.";
-          statusEl.appendChild(note);
+      function writeSavedMap(map) {
+        try {
+          localStorage.setItem(SAVED_KEY, JSON.stringify(map));
+        } catch (_e) {}
+      }
+
+      function updateSavedUI() {
+        const saved = readSavedMap();
+        const count = Object.keys(saved).length;
+        if (savedTab) savedTab.textContent = "Saved (" + count + ")";
+        document.querySelectorAll("[data-save-story]").forEach(function (btn) {
+          const id = String(btn.dataset.saveStory);
+          const isSaved = Boolean(saved[id]);
+          btn.textContent = isSaved ? "Saved" : "Save";
+          btn.classList.toggle("save-btn--saved", isSaved);
+        });
+      }
+
+      function toggleSaved(story) {
+        const saved = readSavedMap();
+        const id = String(story.id);
+        if (saved[id]) {
+          delete saved[id];
+        } else {
+          saved[id] = story;
         }
-
-        function sentinelNearViewport() {
-          if (!sentinel) return false;
-          const rect = sentinel.getBoundingClientRect();
-          return rect.top <= window.innerHeight + 500;
+        writeSavedMap(saved);
+        updateSavedUI();
+        if (activeCategory === "__saved__") {
+          renderSavedStories();
         }
+      }
 
-        async function loadMore() {
-          if (loading || !hasMore) return;
-          loading = true;
-          if (skeleton) skeleton.classList.add("is-visible");
-          if (loadBtn) loadBtn.disabled = true;
-
+      document.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("[data-save-story]");
+        if (!btn) return;
+        let story = null;
+        if (btn.dataset.storyJson) {
           try {
-            const resp = await fetch("/api/stories?offset=" + encodeURIComponent(nextOffset));
-            if (!resp.ok) throw new Error("Failed to load stories");
-            const data = await resp.json();
-            if (loadBtn) loadBtn.textContent = "Load more briefings";
-            if (cacheNote) {
-              const state = data.cache || resp.headers.get("X-Cache") || "";
-              cacheNote.textContent = state === "HIT" ? "Served from Redis cache" : "";
-            }
-            const items = Array.isArray(data.stories) ? data.stories : [];
-            for (const story of items) {
-              feed.appendChild(buildCard(story));
-            }
-            nextOffset = Number(data.next_offset ?? nextOffset + items.length);
-            if (!data.has_more || items.length === 0) {
-              markComplete();
-            }
-          } catch (_err) {
-            if (loadBtn) {
-              loadBtn.textContent = "Could not load more. Retry";
-              loadBtn.disabled = false;
-            }
-          } finally {
-            loading = false;
-            if (skeleton) skeleton.classList.remove("is-visible");
-            if (loadBtn && hasMore) {
-              loadBtn.disabled = false;
-            }
-            if (hasMore && sentinelNearViewport()) {
-              window.requestAnimationFrame(loadMore);
-            }
-          }
+            story = JSON.parse(btn.dataset.storyJson);
+          } catch (_e) {}
+        }
+        if (story) toggleSaved(story);
+      });
+
+      function buildCard(story, variant) {
+        const article = document.createElement("article");
+        article.className = variant === "lead" ? "lead-story" : "feed-item";
+
+        if (story.image_url && (story.image_url.startsWith("https://") || story.image_url.startsWith("http://"))) {
+          const mediaLink = document.createElement("a");
+          mediaLink.className = variant === "lead" ? "story-media lead-media" : "story-media feed-media";
+          mediaLink.href = story.url;
+          mediaLink.tabIndex = -1;
+          mediaLink.setAttribute("aria-hidden", "true");
+
+          const img = document.createElement("img");
+          img.src = story.image_url;
+          img.alt = story.headline || "";
+          img.loading = "lazy";
+          img.addEventListener("error", function () {
+            mediaLink.style.display = "none";
+          });
+          mediaLink.appendChild(img);
+          article.appendChild(mediaLink);
         }
 
-        if (loadBtn) {
-          loadBtn.addEventListener("click", loadMore);
+        const meta = document.createElement("div");
+        meta.className = "meta-row";
+        if (story.category) {
+          const cat = document.createElement("span");
+          cat.className = variant === "lead" ? "cat-label cat-label--lead" : "cat-label";
+          cat.textContent = story.category;
+          meta.appendChild(cat);
+
+          const sep1 = document.createElement("span");
+          sep1.className = "meta-sep";
+          sep1.setAttribute("aria-hidden", "true");
+          sep1.textContent = "/";
+          meta.appendChild(sep1);
         }
 
-        window.addEventListener(
-          "scroll",
-          function () {
-            if (scrollScheduled || !hasMore) return;
-            scrollScheduled = true;
-            window.requestAnimationFrame(function () {
-              scrollScheduled = false;
-              if (sentinelNearViewport()) {
-                loadMore();
-              }
-            });
-          },
-          { passive: true }
-        );
+        const srcCount = document.createElement("span");
+        srcCount.textContent = story.article_count === 1 ? "1 source" : story.article_count + " sources";
+        meta.appendChild(srcCount);
 
-        if ("IntersectionObserver" in window && sentinel) {
-          const observer = new IntersectionObserver(
+        const sep2 = document.createElement("span");
+        sep2.className = "meta-sep";
+        sep2.setAttribute("aria-hidden", "true");
+        sep2.textContent = "·";
+        meta.appendChild(sep2);
+
+        const updated = document.createElement("span");
+        updated.textContent = "Updated " + (story.last_updated || "");
+        meta.appendChild(updated);
+        article.appendChild(meta);
+
+        const h2 = document.createElement("h2");
+        const link = document.createElement("a");
+        link.className = "story-link";
+        link.href = story.url;
+        link.textContent = story.headline || "Untitled story";
+        h2.appendChild(link);
+        article.appendChild(h2);
+
+        if (story.tldr) {
+          const p = document.createElement("p");
+          p.className = "summary-copy";
+          p.textContent = story.tldr;
+          article.appendChild(p);
+        }
+
+        const footer = document.createElement("div");
+        footer.className = "card-footer";
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "save-btn";
+        saveBtn.dataset.saveStory = String(story.id);
+        saveBtn.dataset.storyJson = JSON.stringify(story);
+        footer.appendChild(saveBtn);
+        article.appendChild(footer);
+
+        return article;
+      }
+
+      function sentinelNearViewport() {
+        const sentinel = document.getElementById("scroll-sentinel");
+        if (!sentinel) return false;
+        return sentinel.getBoundingClientRect().top <= window.innerHeight + 500;
+      }
+
+      function attachObserver() {
+        if (observer) {
+          observer.disconnect();
+          observer = null;
+        }
+        const sentinel = document.getElementById("scroll-sentinel");
+        if ("IntersectionObserver" in window && sentinel && hasMore) {
+          observer = new IntersectionObserver(
             function (entries) {
               if (entries.some(function (entry) { return entry.isIntersecting; })) {
                 loadMore();
@@ -296,11 +345,260 @@
           );
           observer.observe(sentinel);
         }
+      }
 
-        if (hasMore && sentinelNearViewport()) {
-          window.requestAnimationFrame(loadMore);
+      function renderFilteredShell(stories, totalCount) {
+        feedRegion.textContent = "";
+        if (!stories.length) {
+          const empty = document.createElement("section");
+          empty.className = "empty-state";
+          const h2 = document.createElement("h2");
+          h2.textContent = activeCategory === "__saved__" ? "No saved briefings yet" : "No summarized stories yet";
+          const p = document.createElement("p");
+          p.className = "summary-copy";
+          p.textContent =
+            activeCategory === "__saved__"
+              ? "Click Save on any story card to keep it in your reading list."
+              : "No briefings matched your current filter. Try another category or clear search.";
+          empty.appendChild(h2);
+          empty.appendChild(p);
+          feedRegion.appendChild(empty);
+          hasMore = false;
+          if (statsEl) statsEl.textContent = "0 briefings";
+          return;
         }
-      })();
-    </script>
-  {% endif %}
+
+        const grid = document.createElement("section");
+        grid.id = "more-feed";
+        grid.className = "feed-grid";
+        stories.forEach(function (st) {
+          grid.appendChild(buildCard(st, "grid"));
+        });
+        feedRegion.appendChild(grid);
+
+        const status = document.createElement("div");
+        status.id = "feed-status";
+        status.className = "feed-status";
+
+        if (hasMore) {
+          const btn = document.createElement("button");
+          btn.id = "load-more-btn";
+          btn.type = "button";
+          btn.className = "load-more-btn";
+          btn.textContent = "Load more briefings";
+          btn.addEventListener("click", loadMore);
+          status.appendChild(btn);
+
+          const note = document.createElement("p");
+          note.id = "cache-note";
+          note.className = "feed-end-note";
+          status.appendChild(note);
+
+          const sentinel = document.createElement("div");
+          sentinel.id = "scroll-sentinel";
+          sentinel.setAttribute("aria-hidden", "true");
+          status.appendChild(sentinel);
+        } else {
+          const endNote = document.createElement("p");
+          endNote.className = "feed-end-note";
+          endNote.textContent = "All briefings loaded.";
+          status.appendChild(endNote);
+        }
+        feedRegion.appendChild(status);
+        if (statsEl) {
+          statsEl.textContent = totalCount + (totalCount === 1 ? " briefing" : " briefings");
+        }
+        updateSavedUI();
+        attachObserver();
+      }
+
+      function renderSavedStories() {
+        const saved = Object.values(readSavedMap());
+        const q = activeQuery.trim().toLowerCase();
+        const filtered = q
+          ? saved.filter(function (s) {
+              return (
+                (s.headline || "").toLowerCase().includes(q) ||
+                (s.tldr || "").toLowerCase().includes(q)
+              );
+            })
+          : saved;
+        hasMore = false;
+        renderFilteredShell(filtered, filtered.length);
+      }
+
+      async function applyFilter(category, query) {
+        activeCategory = category;
+        activeQuery = query;
+        document.querySelectorAll(".cat-tab").forEach(function (tab) {
+          const match = (tab.dataset.category || "").toLowerCase() === category.toLowerCase();
+          tab.classList.toggle("cat-tab--active", match);
+          tab.setAttribute("aria-selected", match ? "true" : "false");
+        });
+
+        if (category === "__saved__") {
+          renderSavedStories();
+          return;
+        }
+
+        const params = new URLSearchParams();
+        if (category) params.set("category", category);
+        if (query) params.set("q", query);
+        const qs = params.toString();
+        window.history.replaceState(null, "", qs ? "/?" + qs : "/");
+
+        params.set("offset", "0");
+        params.set("limit", "8");
+        const resp = await fetch("/api/stories?" + params.toString());
+        if (!resp.ok) return;
+        const data = await resp.json();
+        const items = Array.isArray(data.stories) ? data.stories : [];
+        nextOffset = Number(data.next_offset ?? items.length);
+        hasMore = Boolean(data.has_more);
+        renderFilteredShell(items, Number(data.total ?? items.length));
+      }
+
+      async function loadMore() {
+        const feed = document.getElementById("more-feed");
+        const loadBtn = document.getElementById("load-more-btn");
+        const skeleton = document.getElementById("feed-skeleton");
+        const cacheNote = document.getElementById("cache-note");
+        if (!feed || loading || !hasMore || activeCategory === "__saved__") return;
+        loading = true;
+        if (skeleton) skeleton.classList.add("is-visible");
+        if (loadBtn) loadBtn.disabled = true;
+
+        try {
+          const params = new URLSearchParams({ offset: String(nextOffset) });
+          if (activeCategory) params.set("category", activeCategory);
+          if (activeQuery) params.set("q", activeQuery);
+          const resp = await fetch("/api/stories?" + params.toString());
+          if (!resp.ok) throw new Error("Failed to load stories");
+          const data = await resp.json();
+          if (loadBtn) loadBtn.textContent = "Load more briefings";
+          if (cacheNote) {
+            const state = data.cache || resp.headers.get("X-Cache") || "";
+            cacheNote.textContent = state === "HIT" ? "Served from Redis cache" : "";
+          }
+          const items = Array.isArray(data.stories) ? data.stories : [];
+          for (const story of items) {
+            feed.appendChild(buildCard(story, "grid"));
+          }
+          updateSavedUI();
+          nextOffset = Number(data.next_offset ?? nextOffset + items.length);
+          if (!data.has_more || items.length === 0) {
+            hasMore = false;
+          }
+        } catch (_err) {
+          if (loadBtn) {
+            loadBtn.textContent = "Could not load more. Retry";
+            loadBtn.disabled = false;
+          }
+        } finally {
+          loading = false;
+          if (skeleton) skeleton.classList.remove("is-visible");
+          if (loadBtn && hasMore) {
+            loadBtn.disabled = false;
+          }
+          if (hasMore && sentinelNearViewport()) {
+            window.requestAnimationFrame(loadMore);
+          }
+        }
+      }
+
+      if (catTabsEl) {
+        catTabsEl.addEventListener("click", function (ev) {
+          const tab = ev.target.closest(".cat-tab");
+          if (!tab) return;
+          applyFilter(tab.dataset.category || "", searchInput ? searchInput.value.trim() : "");
+        });
+      }
+
+      const clearBtn = document.getElementById("search-clear");
+      if (searchInput) {
+        searchInput.addEventListener("input", function () {
+          clearTimeout(searchTimer);
+          const val = searchInput.value.trim();
+          if (clearBtn) clearBtn.hidden = !val;
+          searchTimer = setTimeout(function () {
+            if (activeCategory === "__saved__") {
+              activeQuery = val;
+              renderSavedStories();
+            } else {
+              applyFilter(activeCategory, val);
+            }
+          }, 280);
+        });
+      }
+
+      if (clearBtn && searchInput) {
+        clearBtn.addEventListener("click", function () {
+          searchInput.value = "";
+          clearBtn.hidden = true;
+          applyFilter(activeCategory, "");
+        });
+      }
+
+      if (syncBtn && syncBtnLabel) {
+        syncBtn.addEventListener("click", async function () {
+          syncBtn.disabled = true;
+          syncBtnLabel.textContent = "Syncing...";
+          try {
+            const resp = await fetch("/api/sync", { method: "POST" });
+            if (!resp.ok) {
+              const err = await resp.json().catch(function () { return {}; });
+              syncBtnLabel.textContent = err.error ? "Key missing" : "Sync failed";
+              syncBtn.disabled = false;
+              return;
+            }
+            const poll = setInterval(async function () {
+              const st = await fetch("/api/status").then(function (r) { return r.json(); }).catch(function () { return null; });
+              if (st && !st.syncing) {
+                clearInterval(poll);
+                window.location.reload();
+              }
+            }, 4000);
+          } catch (_e) {
+            syncBtnLabel.textContent = "Refresh news";
+            syncBtn.disabled = false;
+          }
+        });
+      }
+
+      const emptyState = document.getElementById("empty-state");
+      if (emptyState && !activeCategory && !activeQuery) {
+        const bootPoll = setInterval(async function () {
+          const st = await fetch("/api/status").then(function (r) { return r.json(); }).catch(function () { return null; });
+          if (st && st.story_count > 0) {
+            clearInterval(bootPoll);
+            window.location.reload();
+          }
+        }, 4000);
+      }
+
+      const initialLoadBtn = document.getElementById("load-more-btn");
+      if (initialLoadBtn) initialLoadBtn.addEventListener("click", loadMore);
+
+      window.addEventListener(
+        "scroll",
+        function () {
+          if (scrollScheduled || !hasMore) return;
+          scrollScheduled = true;
+          window.requestAnimationFrame(function () {
+            scrollScheduled = false;
+            if (sentinelNearViewport()) {
+              loadMore();
+            }
+          });
+        },
+        { passive: true }
+      );
+
+      updateSavedUI();
+      attachObserver();
+      if (hasMore && sentinelNearViewport()) {
+        window.requestAnimationFrame(loadMore);
+      }
+    })();
+  </script>
 {% endblock %}
