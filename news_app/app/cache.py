@@ -112,6 +112,20 @@ def story_detail_key(version: int, story_id: int) -> str:
     return f"wireline:story:v{version}:{story_id}"
 
 
+def newsapi_query_key(endpoint: str, params: dict[str, Any]) -> str:
+    """Return a deterministic Redis key for a NewsAPI endpoint + query params."""
+    serialized = json.dumps(
+        {k: v for k, v in sorted(params.items()) if k != "apiKey"},
+        sort_keys=True,
+    )
+    return make_hash_key("newsapi", endpoint, serialized)
+
+
+def search_cache_key(query: str) -> str:
+    """Return a deterministic Redis key for a live NewsAPI search query."""
+    return make_hash_key("search", query.strip().lower())
+
+
 def get_feed_version() -> int:
     """Return the current feed cache version integer from Redis (default 0)."""
     client = get_redis_client()
