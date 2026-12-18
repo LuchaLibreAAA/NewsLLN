@@ -148,6 +148,7 @@ def _load_story_page(
     offset: int,
     category: str = "",
     query: str = "",
+    sort_mode: str = "photos",
 ) -> tuple[list[dict[str, Any]], bool, int, str, int]:
     """Load one page of summarized stories from Redis cache with endless wrap-around."""
     version = get_feed_version()
@@ -159,7 +160,8 @@ def _load_story_page(
     if total <= 1 and offset >= total:
         return [], False, offset, "BYPASS", total
 
-    key = feed_page_key(version, limit, effective_offset, category, query)
+    normalized_sort = "latest" if sort_mode == "latest" else "photos"
+    key = feed_page_key(version, limit, effective_offset, category, query, normalized_sort)
     cached = get_cached_json(key)
     if isinstance(cached, dict) and isinstance(cached.get("stories"), list):
         stories = cached["stories"]
@@ -167,10 +169,25 @@ def _load_story_page(
         next_offset = offset + len(stories)
         return stories, has_more, next_offset, "HIT", total
 
-    rows = list_stories(limit, offset=effective_offset, category=category, query=query)
+    photos_first = normalized_sort != "latest"
+    rows = list_stories(
+        limit,
+        offset=effective_offset,
+        category=category,
+        query=query,
+        photos_first=photos_first,
+    )
     if total > limit and len(rows) < limit:
         remaining = limit - len(rows)
-        rows = list(rows) + list(list_stories(remaining, offset=0, category=category, query=query))
+        rows = list(rows) + list(
+            list_stories(
+                remaining,
+                offset=0,
+                category=category,
+                query=query,
+                photos_first=photos_first,
+            )
+        )
 
     cards = [card for row in rows if (card := _serialize_story_card(row)) is not None]
     has_more = total > 1
@@ -314,11 +331,13 @@ def index() -> Any:
     """Render the home page with interactive filters and initial story briefing feed."""
     category = request.args.get("category", "").strip()
     query = request.args.get("q", "").strip()
+    sort_mode = "latest" if request.args.get("sort", "").strip().lower() == "latest" else "photos"
     stories, has_more, next_offset, cache_state, total_stories = _load_story_page(
         PAGE_SIZE,
         0,
         category=category,
         query=query,
+        sort_mode=sort_mode,
     )
     db_categories = list_categories()
     categories = db_categories if db_categories else DEFAULT_CATEGORIES
@@ -333,6 +352,7 @@ def index() -> Any:
             categories=categories,
             active_category=category,
             search_query=query,
+            active_sort=sort_mode,
             redis_status=cache_status(),
             is_syncing=_sync_running,
         )
@@ -357,6 +377,7 @@ def api_stories() -> Any:
     """Return a JSON page of summarized stories for infinite scroll and filtering."""
     category = request.args.get("category", "").strip()
     query = request.args.get("q", "").strip()
+    sort_mode = "latest" if request.args.get("sort", "").strip().lower() == "latest" else "photos"
     try:
         offset = max(0, int(request.args.get("offset", 0)))
     except ValueError:
@@ -370,6 +391,7 @@ def api_stories() -> Any:
         offset,
         category=category,
         query=query,
+        sort_mode=sort_mode,
     )
     resp = make_response(
         jsonify(

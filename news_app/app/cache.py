@@ -88,11 +88,14 @@ def feed_page_key(
     offset: int,
     category: str = "",
     query: str = "",
+    sort_mode: str = "photos",
 ) -> str:
     """Return the versioned Redis key for a paginated feed response."""
-    if not category and not query:
+    if not category and not query and sort_mode == "photos":
         return f"wireline:feed:v{version}:p:{limit}:{offset}"
-    digest = hashlib.sha256(f"{category.lower()}\x1f{query.lower()}".encode("utf-8")).hexdigest()[:16]
+    digest = hashlib.sha256(
+        f"{category.lower()}\x1f{query.lower()}\x1f{sort_mode}".encode("utf-8")
+    ).hexdigest()[:16]
     return f"wireline:feed:v{version}:f:{digest}:p:{limit}:{offset}"
 
 

@@ -72,3 +72,32 @@ def test_story_lifecycle_and_pagination(tmp_path: Path) -> None:
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_list_stories_prioritizes_images_first(tmp_path: Path) -> None:
+    """Verify stories with real images come before stories without images by default."""
+    orig = db.DB_PATH
+    try:
+        _use_temp_db(tmp_path)
+        sid = db.insert_source("BBC World", "https://example.com/bbc.xml", "World")
+
+        # Older story WITH image
+        db.insert_article(sid, "https://example.com/with-img", "With Image", "Body", "2026-12-17", "https://example.com/photo.jpg")
+        st_with = db.create_story("With Image", "World")
+        db.assign_article_to_story(1, st_with)
+        db.save_story_summary(st_with, json.dumps({"headline": "With Image", "tldr": "T", "bullets": []}), "With Image")
+
+        # Newer story WITHOUT image (higher id)
+        db.insert_article(sid, "https://example.com/no-img", "No Image", "Body", "2026-12-18", None)
+        st_without = db.create_story("No Image", "World")
+        db.assign_article_to_story(2, st_without)
+        db.save_story_summary(st_without, json.dumps({"headline": "No Image", "tldr": "T", "bullets": []}), "No Image")
+
+        photos_first = db.list_stories(10, photos_first=True)
+        assert [r["title"] for r in photos_first] == ["With Image", "No Image"]
+
+        chronological = db.list_stories(10, photos_first=False)
+        assert [r["title"] for r in chronological] == ["No Image", "With Image"]
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig

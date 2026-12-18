@@ -337,9 +337,22 @@ def list_stories(
     offset: int = 0,
     category: str = "",
     query: str = "",
+    photos_first: bool = True,
 ) -> list[sqlite3.Row]:
-    """Return summarized stories ordered by newest last_updated first."""
+    """Return summarized stories, prioritizing stories with images by default."""
     where_sql, params = _story_where_clause(category, query)
+    order_sql = (
+        """
+        CASE
+          WHEN image_url LIKE 'https://%' OR image_url LIKE 'http://%' THEN 0
+          ELSE 1
+        END ASC,
+        last_updated DESC,
+        id DESC
+        """
+        if photos_first
+        else "last_updated DESC, id DESC"
+    )
     conn = get_conn()
     try:
         return conn.execute(
@@ -356,7 +369,7 @@ def list_stories(
                    ) AS image_url
             FROM stories
             WHERE {where_sql}
-            ORDER BY last_updated DESC, id DESC
+            ORDER BY {order_sql}
             LIMIT ? OFFSET ?
             """,
             (*params, limit, offset),

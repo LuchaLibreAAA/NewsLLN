@@ -79,8 +79,12 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
         api = client.get("/api/stories?offset=0&limit=5").get_json()
         assert len(api["stories"]) == 2
         assert api["has_more"] is True
-        no_img_card = next(s for s in api["stories"] if s["headline"] == "Fallback Test")
-        assert no_img_card["image_url"] == "/fallback-image/tech.svg"
+        # Story with real image appears before story with fallback SVG by default
+        assert api["stories"][0]["image_url"] == "https://example.com/p.jpg"
+        assert api["stories"][1]["image_url"] == "/fallback-image/tech.svg"
+
+        latest = client.get("/api/stories?offset=0&limit=5&sort=latest").get_json()
+        assert latest["stories"][0]["headline"] == "Fallback Test"
 
         cat_match = client.get("/api/stories?category=World").get_json()
         assert len(cat_match["stories"]) == 1

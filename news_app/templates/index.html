@@ -16,6 +16,9 @@
         <input id="search-input" class="search-input" type="search" value="{{ search_query }}" placeholder="Search briefings..." aria-label="Search briefings">
         <button id="search-clear" class="search-clear" type="button" aria-label="Clear search"{% if not search_query %} hidden{% endif %}>&times;</button>
       </div>
+      <button id="sort-btn" class="action-btn{% if active_sort != 'latest' %} action-btn--active{% endif %}" type="button" title="Toggle photos-first vs latest chronological order">
+        {% if active_sort == 'latest' %}Order: Latest{% else %}Photos first{% endif %}
+      </button>
       <button id="sync-btn" class="sync-btn" type="button" title="Fetch and summarize new articles">
         <span id="sync-btn-label">{% if is_syncing %}Syncing...{% else %}Refresh news{% endif %}</span>
       </button>
@@ -157,11 +160,13 @@
       const catTabsEl = document.getElementById("cat-tabs");
       const searchInput = document.getElementById("search-input");
       const syncBtn = document.getElementById("sync-btn");
+      const sortBtn = document.getElementById("sort-btn");
       const syncBtnLabel = document.getElementById("sync-btn-label");
       const statsEl = document.getElementById("edition-stats");
 
       let activeCategory = {{ active_category|tojson }};
       let activeQuery = {{ search_query|tojson }};
+      let activeSort = {{ active_sort|tojson }};
       let nextOffset = Number({{ next_offset|tojson }});
       let hasMore = Boolean({{ has_more|tojson }});
       let loading = false;
@@ -337,18 +342,25 @@
         attachObserver();
       }
 
-      async function applyFilter(category, query) {
+      async function applyFilter(category, query, sortMode) {
         activeCategory = category;
         activeQuery = query;
+        if (sortMode) activeSort = sortMode;
         document.querySelectorAll(".cat-tab").forEach(function (tab) {
           const match = (tab.dataset.category || "").toLowerCase() === category.toLowerCase();
           tab.classList.toggle("cat-tab--active", match);
           tab.setAttribute("aria-selected", match ? "true" : "false");
         });
+        if (sortBtn) {
+          const isPhotos = activeSort !== "latest";
+          sortBtn.textContent = isPhotos ? "Photos first" : "Order: Latest";
+          sortBtn.classList.toggle("action-btn--active", isPhotos);
+        }
 
         const params = new URLSearchParams();
         if (category) params.set("category", category);
         if (query) params.set("q", query);
+        if (activeSort === "latest") params.set("sort", "latest");
         const qs = params.toString();
         window.history.replaceState(null, "", qs ? "/?" + qs : "/");
 
@@ -377,6 +389,7 @@
           const params = new URLSearchParams({ offset: String(nextOffset) });
           if (activeCategory) params.set("category", activeCategory);
           if (activeQuery) params.set("q", activeQuery);
+          if (activeSort === "latest") params.set("sort", "latest");
           const resp = await fetch("/api/stories?" + params.toString());
           if (!resp.ok) throw new Error("Failed to load stories");
           const data = await resp.json();
@@ -408,6 +421,13 @@
             window.requestAnimationFrame(loadMore);
           }
         }
+      }
+
+      if (sortBtn) {
+        sortBtn.addEventListener("click", function () {
+          const nextSort = activeSort === "latest" ? "photos" : "latest";
+          applyFilter(activeCategory, searchInput ? searchInput.value.trim() : "", nextSort);
+        });
       }
 
       if (catTabsEl) {
