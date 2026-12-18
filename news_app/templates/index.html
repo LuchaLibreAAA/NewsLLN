@@ -9,7 +9,6 @@
       {% for cat in categories %}
         <button type="button" class="cat-tab{% if active_category|lower == cat|lower %} cat-tab--active{% endif %}" data-category="{{ cat }}" role="tab" aria-selected="{{ 'true' if active_category|lower == cat|lower else 'false' }}">{{ cat }}</button>
       {% endfor %}
-      <button id="saved-tab" type="button" class="cat-tab" data-category="__saved__" role="tab" aria-selected="false">Saved (0)</button>
     </div>
 
     <div class="toolbar-actions">
@@ -53,9 +52,6 @@
           {% if lead.tldr %}
             <p class="summary-copy">{{ lead.tldr }}</p>
           {% endif %}
-          <div class="card-footer">
-            <button type="button" class="save-btn" data-save-story="{{ lead.id }}" data-story-json="{{ lead|tojson|forceescape }}">Save</button>
-          </div>
         </article>
 
         {% if supporting %}
@@ -79,9 +75,6 @@
                     {% if story.tldr %}
                       <p class="summary-copy">{{ story.tldr }}</p>
                     {% endif %}
-                    <div class="card-footer">
-                      <button type="button" class="save-btn" data-save-story="{{ story.id }}" data-story-json="{{ story|tojson|forceescape }}">Save</button>
-                    </div>
                   </div>
                   <a class="story-media rail-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
                     <img src="{{ story.image_url }}" data-fallback="{{ story.fallback_image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback;}">
@@ -116,9 +109,6 @@
               {% if story.tldr %}
                 <p class="summary-copy">{{ story.tldr }}</p>
               {% endif %}
-              <div class="card-footer">
-                <button type="button" class="save-btn" data-save-story="{{ story.id }}" data-story-json="{{ story|tojson|forceescape }}">Save</button>
-              </div>
             </article>
           {% endfor %}
         </section>
@@ -163,10 +153,8 @@
 
   <script>
     (function () {
-      const SAVED_KEY = "wireline_saved_stories";
       const feedRegion = document.getElementById("feed-region");
       const catTabsEl = document.getElementById("cat-tabs");
-      const savedTab = document.getElementById("saved-tab");
       const searchInput = document.getElementById("search-input");
       const syncBtn = document.getElementById("sync-btn");
       const syncBtnLabel = document.getElementById("sync-btn-label");
@@ -180,61 +168,6 @@
       let scrollScheduled = false;
       let searchTimer = null;
       let observer = null;
-
-      function readSavedMap() {
-        try {
-          const raw = localStorage.getItem(SAVED_KEY);
-          const parsed = raw ? JSON.parse(raw) : {};
-          return parsed && typeof parsed === "object" ? parsed : {};
-        } catch (_e) {
-          return {};
-        }
-      }
-
-      function writeSavedMap(map) {
-        try {
-          localStorage.setItem(SAVED_KEY, JSON.stringify(map));
-        } catch (_e) {}
-      }
-
-      function updateSavedUI() {
-        const saved = readSavedMap();
-        const count = Object.keys(saved).length;
-        if (savedTab) savedTab.textContent = "Saved (" + count + ")";
-        document.querySelectorAll("[data-save-story]").forEach(function (btn) {
-          const id = String(btn.dataset.saveStory);
-          const isSaved = Boolean(saved[id]);
-          btn.textContent = isSaved ? "Saved" : "Save";
-          btn.classList.toggle("save-btn--saved", isSaved);
-        });
-      }
-
-      function toggleSaved(story) {
-        const saved = readSavedMap();
-        const id = String(story.id);
-        if (saved[id]) {
-          delete saved[id];
-        } else {
-          saved[id] = story;
-        }
-        writeSavedMap(saved);
-        updateSavedUI();
-        if (activeCategory === "__saved__") {
-          renderSavedStories();
-        }
-      }
-
-      document.addEventListener("click", function (ev) {
-        const btn = ev.target.closest("[data-save-story]");
-        if (!btn) return;
-        let story = null;
-        if (btn.dataset.storyJson) {
-          try {
-            story = JSON.parse(btn.dataset.storyJson);
-          } catch (_e) {}
-        }
-        if (story) toggleSaved(story);
-      });
 
       function safeMediaSrc(url, fallback) {
         if (url && (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("/fallback-image/"))) {
@@ -315,16 +248,6 @@
           article.appendChild(p);
         }
 
-        const footer = document.createElement("div");
-        footer.className = "card-footer";
-        const saveBtn = document.createElement("button");
-        saveBtn.type = "button";
-        saveBtn.className = "save-btn";
-        saveBtn.dataset.saveStory = String(story.id);
-        saveBtn.dataset.storyJson = JSON.stringify(story);
-        footer.appendChild(saveBtn);
-        article.appendChild(footer);
-
         return article;
       }
 
@@ -359,13 +282,10 @@
           const empty = document.createElement("section");
           empty.className = "empty-state";
           const h2 = document.createElement("h2");
-          h2.textContent = activeCategory === "__saved__" ? "No saved briefings yet" : "No summarized stories yet";
+          h2.textContent = "No summarized stories yet";
           const p = document.createElement("p");
           p.className = "summary-copy";
-          p.textContent =
-            activeCategory === "__saved__"
-              ? "Click Save on any story card to keep it in your reading list."
-              : "No briefings matched your current filter. Try another category or clear search.";
+          p.textContent = "No briefings matched your current filter. Try another category or clear search.";
           empty.appendChild(h2);
           empty.appendChild(p);
           feedRegion.appendChild(empty);
@@ -414,23 +334,7 @@
         if (statsEl) {
           statsEl.textContent = totalCount + (totalCount === 1 ? " briefing" : " briefings");
         }
-        updateSavedUI();
         attachObserver();
-      }
-
-      function renderSavedStories() {
-        const saved = Object.values(readSavedMap());
-        const q = activeQuery.trim().toLowerCase();
-        const filtered = q
-          ? saved.filter(function (s) {
-              return (
-                (s.headline || "").toLowerCase().includes(q) ||
-                (s.tldr || "").toLowerCase().includes(q)
-              );
-            })
-          : saved;
-        hasMore = false;
-        renderFilteredShell(filtered, filtered.length);
       }
 
       async function applyFilter(category, query) {
@@ -441,11 +345,6 @@
           tab.classList.toggle("cat-tab--active", match);
           tab.setAttribute("aria-selected", match ? "true" : "false");
         });
-
-        if (category === "__saved__") {
-          renderSavedStories();
-          return;
-        }
 
         const params = new URLSearchParams();
         if (category) params.set("category", category);
@@ -469,7 +368,7 @@
         const loadBtn = document.getElementById("load-more-btn");
         const skeleton = document.getElementById("feed-skeleton");
         const cacheNote = document.getElementById("cache-note");
-        if (!feed || loading || !hasMore || activeCategory === "__saved__") return;
+        if (!feed || loading || !hasMore) return;
         loading = true;
         if (skeleton) skeleton.classList.add("is-visible");
         if (loadBtn) loadBtn.disabled = true;
@@ -490,7 +389,6 @@
           for (const story of items) {
             feed.appendChild(buildCard(story, "grid"));
           }
-          updateSavedUI();
           nextOffset = Number(data.next_offset ?? nextOffset + items.length);
           if (!data.has_more || items.length === 0) {
             hasMore = false;
@@ -527,12 +425,7 @@
           const val = searchInput.value.trim();
           if (clearBtn) clearBtn.hidden = !val;
           searchTimer = setTimeout(function () {
-            if (activeCategory === "__saved__") {
-              activeQuery = val;
-              renderSavedStories();
-            } else {
-              applyFilter(activeCategory, val);
-            }
+            applyFilter(activeCategory, val);
           }, 280);
         });
       }
@@ -600,7 +493,6 @@
         { passive: true }
       );
 
-      updateSavedUI();
       attachObserver();
       if (hasMore && sentinelNearViewport()) {
         window.requestAnimationFrame(loadMore);
