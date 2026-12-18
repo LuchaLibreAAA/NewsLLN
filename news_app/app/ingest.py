@@ -95,7 +95,6 @@ def _fallback_snippet(item: dict[str, Any]) -> str:
     """Build a fallback body from NewsAPI description and content fields."""
     desc = str(item.get("description") or "").strip()
     content = _CHARS_SUFFIX_RE.sub("", str(item.get("content") or "").strip())
-    parts = [p for p in (desc, content) if p and p not in desc] if desc else ([content] if content else [])
     if desc and content and content not in desc:
         return f"{desc}\n\n{content}".strip()
     return desc or content
@@ -169,3 +168,63 @@ def ingest_all() -> int:
         except Exception as exc:
             print(f"Failed NewsAPI topic {topic['name']}: {exc}")
     return saved_count
+
+
+def search_newsapi(query: str, limit: int = 8) -> list[dict[str, Any]]:
+    """Search NewsAPI /v2/everything with Redis caching and return normalized items."""
+    cleaned = query.strip()[:200]
+    if not cleaned:
+        return []
+    articles = fetch_newsapi(
+        "everything",
+        {
+            "q": cleaned,
+            "language": "en",
+            "sortBy": "publishedAt",
+            "pageSize": min(20, max(1, limit)),
+        },
+    )
+    results: list[dict[str, Any]] = []
+    for item in articles:
+        title = str(item.get("title") or "").strip()
+        url = str(item.get("url") or "").strip()
+        if not title or not url or title == "[Removed]":
+            continue
+        source_name = str((item.get("source") or {}).get("name") or "NewsAPI")
+        results.append(
+            {
+                "title": title,
+                "description": str(item.get("description") or "").strip(),
+                "url": url,
+                "source_name": source_name,
+                "image_url": _valid_image_url(item.get("urlToImage")) or "",
+                "published_at": str(item.get("publishedAt") or ""),
+            }
+        )
+    return results
+
+
+def ingest_search_topic(query: str, limit: int = 5) -> int:
+    """Fetch and store up to limit articles matching a search query for summarization."""
+    cleaned = query.strip()[:200]
+    if not cleaned:
+        return 0
+    articles = fetch_newsapi(
+        "everything",
+        {
+            "q": cleaned,
+            "language": "en",
+            "sortBy": "publishedAt",
+            "pageSize": min(15, max(1, limit * 2)),
+        },
+    )
+    saved = 0
+    for item in articles:
+        if saved >= limit:
+            break
+        try:
+            if _ingest_newsapi_article(item, "World"):
+                saved += 1
+        except Exception as exc:
+            print(f"Failed search ingest article: {exc}")
+    return saved
