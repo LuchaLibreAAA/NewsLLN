@@ -8,6 +8,8 @@ services:
     startCommand: gunicorn app.web:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
     healthCheckPath: /health
     envVars:
+      - key: NEWSAPI_KEY
+        sync: false
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_CHAT_API_KEY
