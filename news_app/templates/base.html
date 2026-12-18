@@ -900,6 +900,218 @@
         padding: var(--space-4);
       }
     }
+
+    /* Ask Wireline Chatbot Widget */
+    .chat-launcher {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--paper);
+      background: var(--ink);
+      border: 1px solid var(--ink);
+      border-radius: 3px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .chat-launcher:hover,
+    .chat-launcher:focus-visible {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .chat-launcher-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--accent);
+      display: inline-block;
+      transition: background-color 150ms ease;
+    }
+
+    .chat-launcher:hover .chat-launcher-dot {
+      background: var(--paper);
+    }
+
+    .chat-drawer {
+      position: fixed;
+      right: 20px;
+      bottom: 70px;
+      z-index: 40;
+      width: 360px;
+      max-width: calc(100vw - 24px);
+      max-height: min(520px, calc(100vh - 100px));
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      border-radius: 4px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .chat-drawer[hidden] {
+      display: none;
+    }
+
+    .chat-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--rule);
+      background: var(--bg);
+    }
+
+    .chat-title {
+      font-family: var(--font-serif);
+      font-size: 1.05rem;
+      font-weight: 600;
+      margin: 0;
+    }
+
+    .chat-sub {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .chat-close {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 1.25rem;
+      line-height: 1;
+      cursor: pointer;
+      padding: 2px 6px;
+    }
+
+    .chat-close:hover {
+      color: var(--accent);
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .chat-msg {
+      padding: 8px 10px;
+      border-radius: 3px;
+      font-size: 0.875rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+
+    .chat-msg--user {
+      align-self: flex-end;
+      max-width: 85%;
+      background: var(--ink);
+      color: var(--paper);
+    }
+
+    .chat-msg--bot {
+      align-self: flex-start;
+      max-width: 95%;
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      color: var(--ink);
+    }
+
+    .chat-sources {
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid var(--rule);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .chat-source-link {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent);
+      text-decoration: none;
+    }
+
+    .chat-source-link:hover {
+      text-decoration: underline;
+    }
+
+    .chat-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 0 14px 10px;
+    }
+
+    .chat-chip {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      padding: 4px 8px;
+      cursor: pointer;
+    }
+
+    .chat-chip:hover {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .chat-form {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px;
+      border-top: 1px solid var(--rule);
+      background: var(--bg);
+    }
+
+    .chat-input {
+      flex: 1;
+      min-width: 0;
+      font-family: var(--font-sans);
+      font-size: 0.875rem;
+      padding: 7px 10px;
+      border: 1px solid var(--rule-strong);
+      border-radius: 3px;
+      background: var(--paper);
+      color: var(--ink);
+    }
+
+    .chat-input:focus {
+      outline: 2px solid var(--accent);
+      border-color: var(--accent);
+    }
+
+    .chat-send {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--paper);
+      background: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 3px;
+      padding: 7px 12px;
+      cursor: pointer;
+    }
+
+    .chat-send:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
   </style>
 </head>
 <body>
@@ -933,5 +1145,140 @@
       {% block content %}{% endblock %}
     </div>
   </main>
+
+  <button id="chat-launcher" class="chat-launcher" type="button" aria-expanded="false" aria-controls="chat-drawer">
+    <span class="chat-launcher-dot" aria-hidden="true"></span>
+    <span>Ask Wireline</span>
+  </button>
+
+  <section id="chat-drawer" class="chat-drawer" aria-label="Wireline news assistant" hidden>
+    <div class="chat-head">
+      <div>
+        <h2 class="chat-title">Ask Wireline</h2>
+        <div id="chat-context-label" class="chat-sub">Grounded in today's briefings</div>
+      </div>
+      <button id="chat-close" class="chat-close" type="button" aria-label="Close assistant">&times;</button>
+    </div>
+    <div id="chat-messages" class="chat-messages" aria-live="polite">
+      <div class="chat-msg chat-msg--bot">Ask a question about today's headlines or a specific briefing. Replies are grounded only in Wireline's summarized articles.</div>
+    </div>
+    <div id="chat-chips" class="chat-chips"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-input" class="chat-input" type="text" placeholder="Ask about the news..." maxlength="500" required>
+      <button id="chat-send" class="chat-send" type="submit">Ask</button>
+    </form>
+  </section>
+
+  <script>
+    (function () {
+      const launcher = document.getElementById("chat-launcher");
+      const drawer = document.getElementById("chat-drawer");
+      const closeBtn = document.getElementById("chat-close");
+      const contextLabel = document.getElementById("chat-context-label");
+      const messagesEl = document.getElementById("chat-messages");
+      const chipsEl = document.getElementById("chat-chips");
+      const form = document.getElementById("chat-form");
+      const input = document.getElementById("chat-input");
+      const sendBtn = document.getElementById("chat-send");
+      if (!launcher || !drawer || !form || !input || !messagesEl) return;
+
+      const match = window.location.pathname.match(/^\/story\/(\d+)$/);
+      const activeStoryId = match ? Number(match[1]) : null;
+      if (contextLabel && activeStoryId) {
+        contextLabel.textContent = "Grounded in this briefing";
+      }
+
+      const suggestions = activeStoryId
+        ? ["What are the key facts?", "Any differing reports?", "Who are the sources?"]
+        : ["Top headlines today?", "Latest tech news?", "Any India news?"];
+
+      suggestions.forEach(function (promptText) {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chat-chip";
+        chip.textContent = promptText;
+        chip.addEventListener("click", function () {
+          input.value = promptText;
+          submitQuestion(promptText);
+        });
+        chipsEl.appendChild(chip);
+      });
+
+      function toggleDrawer(open) {
+        drawer.hidden = !open;
+        launcher.setAttribute("aria-expanded", open ? "true" : "false");
+        if (open) input.focus();
+      }
+
+      launcher.addEventListener("click", function () {
+        toggleDrawer(drawer.hidden);
+      });
+      if (closeBtn) {
+        closeBtn.addEventListener("click", function () {
+          toggleDrawer(false);
+        });
+      }
+
+      function appendMessage(text, role, sources) {
+        const box = document.createElement("div");
+        box.className = "chat-msg " + (role === "user" ? "chat-msg--user" : "chat-msg--bot");
+        box.textContent = text;
+
+        if (Array.isArray(sources) && sources.length) {
+          const srcWrap = document.createElement("div");
+          srcWrap.className = "chat-sources";
+          sources.forEach(function (src) {
+            const a = document.createElement("a");
+            a.className = "chat-source-link";
+            a.href = src.url;
+            a.textContent = "→ " + (src.title || "Story #" + src.id);
+            srcWrap.appendChild(a);
+          });
+          box.appendChild(srcWrap);
+        }
+
+        messagesEl.appendChild(box);
+        messagesEl.scrollTop = messagesEl.scrollHeight;
+        return box;
+      }
+
+      async function submitQuestion(text) {
+        const cleaned = text.trim();
+        if (!cleaned || sendBtn.disabled) return;
+        appendMessage(cleaned, "user");
+        input.value = "";
+        sendBtn.disabled = true;
+        const pending = appendMessage("Thinking...", "bot");
+
+        try {
+          const payload = { question: cleaned };
+          if (activeStoryId !== null) payload.story_id = activeStoryId;
+          const resp = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          const data = await resp.json().catch(function () { return {}; });
+          pending.remove();
+          if (!resp.ok) {
+            appendMessage(data.error || "Could not reach assistant.", "bot");
+          } else {
+            appendMessage(data.answer || "No response.", "bot", data.sources || []);
+          }
+        } catch (_err) {
+          pending.remove();
+          appendMessage("Network error reaching assistant.", "bot");
+        } finally {
+          sendBtn.disabled = false;
+          input.focus();
+        }
+      }
+
+      form.addEventListener("submit", function (ev) {
+        ev.preventDefault();
+        submitQuestion(input.value);
+      });
+    })();
+  </script>
 </body>
 </html>

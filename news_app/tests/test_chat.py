@@ -1,0 +1,64 @@
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+import app.chat as chat
+import app.config as cfg
+import app.db as db
+import app.web as web
+
+
+def test_chat_endpoint_and_story_grounding(tmp_path: Path) -> None:
+    """Verify /api/chat validates input, grounds answers, and handles missing stories."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "chat_test.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+
+        client = web.app.test_client()
+
+        empty_resp = client.post("/api/chat", json={"question": "   "})
+        assert empty_resp.status_code == 400
+
+        no_stories = client.post("/api/chat", json={"question": "What happened today?"})
+        assert no_stories.status_code == 200
+        assert "No summarized briefings" in no_stories.get_json()["answer"]
+
+        missing_story = client.post("/api/chat", json={"question": "Details?", "story_id": 999})
+        assert missing_story.status_code == 404
+
+        src_id = db.insert_source("BBC Tech", "https://example.com/tech.xml", "Tech")
+        db.insert_article(src_id, "https://example.com/chip", "New AI Chip Unveiled", "Body", "2026-12-18")
+        st_id = db.create_story("New AI Chip Unveiled", "Tech")
+        db.assign_article_to_story(1, st_id)
+        db.save_story_summary(
+            st_id,
+            json.dumps(
+                {
+                    "headline": "Startup unveils faster AI chip",
+                    "tldr": "A new AI chip promises 2x efficiency.",
+                    "bullets": [{"text": "Chip launches in Q2.", "sources": ["a1"]}],
+                    "disagreements": [],
+                    "id_map": {"a1": 1},
+                }
+            ),
+            "Startup unveils faster AI chip",
+        )
+
+        with patch.object(chat, "ask_llm", return_value="The startup unveiled a faster AI chip launching in Q2.") as mock_llm:
+            general = client.post("/api/chat", json={"question": "What is the top tech chip news?"})
+            assert general.status_code == 200
+            g_json = general.get_json()
+            assert "faster AI chip" in g_json["answer"]
+            assert g_json["sources"][0]["id"] == st_id
+
+            scoped = client.post("/api/chat", json={"question": "When does it launch?", "story_id": st_id})
+            assert scoped.status_code == 200
+            assert mock_llm.call_count == 2
+            prompt_sent = mock_llm.call_args[0][1]
+            assert "BBC Tech: New AI Chip Unveiled" in prompt_sent
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig

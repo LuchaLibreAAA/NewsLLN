@@ -21,6 +21,7 @@ from app.cache import (
     set_cached_text,
     story_detail_key,
 )
+from app.chat import answer_question
 from app.db import (
     count_articles,
     count_summarized_stories,
@@ -406,6 +407,30 @@ def api_sync() -> Any:
     started = trigger_async_sync(article_limit=10)
     status_code = 202 if started else 200
     return jsonify({"started": started, "syncing": True}), status_code
+
+
+@app.route("/api/chat", methods=["POST"])
+def api_chat() -> Any:
+    """Answer a user question grounded in summarized briefings."""
+    data = request.get_json(silent=True) or {}
+    question = str(data.get("question", "")).strip()
+    raw_story_id = data.get("story_id")
+    story_id: int | None = None
+    if raw_story_id is not None and str(raw_story_id).strip() != "":
+        try:
+            story_id = int(raw_story_id)
+        except (TypeError, ValueError):
+            return jsonify({"error": "Invalid story_id"}), 400
+
+    try:
+        result = answer_question(question, story_id=story_id)
+        return jsonify(result)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
+    except LookupError as exc:
+        return jsonify({"error": str(exc)}), 404
+    except Exception as exc:
+        return jsonify({"error": f"Assistant unavailable: {exc}"}), 503
 
 
 @app.route("/story/<int:story_id>")

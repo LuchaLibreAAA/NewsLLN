@@ -10,7 +10,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Redis](https://img.shields.io/badge/Redis-Cached-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-14%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-15%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from multiple newsrooms, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
@@ -302,6 +302,7 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 | `GET /about` | HTML | Creator profile (**SG**) and GitHub repository links. |
 | `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
 | `GET /api/stories?offset=8&limit=8` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`, `cache`) powering infinite scroll. |
+| `POST /api/chat` | JSON | Grounded **Ask Wireline** chatbot Q&A across briefings or scoped to a single `story_id`. |
 | `GET /health` | JSON | Health check returning `{"status": "ok", "redis": "connected|unconfigured|unavailable"}`. |
 
 - **Infinite Scroll & Remote Redis Caching:** `/` renders the first **8** stories (`1` lead + `3` rail + `4` archive cards), then continuously loads batches of 8 via `IntersectionObserver` (`500px` root margin), viewport auto-fill, and scroll fallback. All feed pages, story briefings, RSS XML (15m TTL), seen URLs (24h TTL), and Gemini responses (7d TTL) are cached in Redis when `REDIS_URL` is configured (`X-Cache: HIT|MISS|BYPASS`), with automatic version bumping (`wireline:feed:version`) and page pre-warming after each pipeline run.
@@ -372,6 +373,7 @@ NewsLLN/
     ├── requirements.txt        # Python dependencies
     ├── app/
     │   ├── cache.py            # Redis client, versioned keys & TTL helpers
+    │   ├── chat.py             # Grounded Gemini Q&A assistant
     │   ├── config.py           # Env vars & 8 RSS feed definitions
     │   ├── db.py               # SQLite schema, migrations & queries
     │   ├── ingest.py           # RSS fetch, trafilatura body & image extraction
@@ -388,6 +390,7 @@ NewsLLN/
     │   └── story.html          # Briefing detail view + citation anchors
     └── tests/
         ├── test_cache.py           # Redis cache, LLM skip & page hit tests
+        ├── test_chat.py            # Grounded chatbot & /api/chat tests
         ├── test_cluster.py         # Keyword & Jaccard similarity tests
         ├── test_db.py              # SQLite schema, CRUD & pagination tests
         ├── test_json_parse.py      # Fenced/noisy LLM JSON parsing tests
