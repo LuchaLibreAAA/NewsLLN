@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🗞️ Wireline
+<img src="news_app/static/images/wireline-logo.jpg" alt="Wireline Logo" width="160" />
+
+# Wireline
 
 ### *Multi-Source RSS News Aggregator & Gemini-Powered Briefing Newspaper*
 

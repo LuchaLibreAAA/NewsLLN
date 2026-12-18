@@ -13,12 +13,17 @@
 
     <article>
       <header class="story-header">
-        <div class="meta-row">
-          <span class="cat-label cat-label--lead">Creator</span>
-          <span class="meta-sep" aria-hidden="true">/</span>
-          <span>Wireline News Briefing</span>
+        <div class="about-hero">
+          <img class="about-logo" src="{{ url_for('static', filename='images/wireline-logo.jpg') }}" alt="Wireline logo">
+          <div>
+            <div class="meta-row">
+              <span class="cat-label cat-label--lead">Creator</span>
+              <span class="meta-sep" aria-hidden="true">/</span>
+              <span>Wireline News Briefing</span>
+            </div>
+            <h1 class="story-title">{{ author_name }}</h1>
+          </div>
         </div>
-        <h1 class="story-title">{{ author_name }}</h1>
       </header>
 
       <section class="briefing-box" aria-labelledby="about-heading">

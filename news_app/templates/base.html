@@ -4,6 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Wireline{% endblock %}</title>
+  <link rel="icon" type="image/jpeg" href="{{ url_for('static', filename='images/wireline-logo.jpg') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/wireline-logo.jpg') }}">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem("wireline_theme");
+        var dark = saved ? saved === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+        if (dark) document.documentElement.setAttribute("data-theme", "dark");
+      } catch (_e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400&display=swap" rel="stylesheet">
@@ -28,6 +39,18 @@
       --space-6: 24px;
       --space-8: 32px;
       --space-12: 48px;
+    }
+
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #111110;
+      --paper: #1A1918;
+      --ink: #F2EFE9;
+      --muted: #A6A199;
+      --rule: rgba(242, 239, 233, 0.12);
+      --rule-strong: rgba(242, 239, 233, 0.24);
+      --accent: #E5482E;
+      --accent-soft: rgba(229, 72, 46, 0.15);
     }
 
     * {
@@ -144,11 +167,71 @@
       color: var(--accent);
     }
 
-    .masthead-mark {
-      display: inline-block;
-      width: 8px;
-      height: 8px;
-      background: var(--accent);
+    .masthead-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 5px;
+      object-fit: cover;
+      border: 1px solid var(--rule-strong);
+      flex-shrink: 0;
+    }
+
+    .masthead-right {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .theme-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: var(--muted);
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      border-radius: 3px;
+      padding: 4px 9px;
+      cursor: pointer;
+      transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease;
+    }
+
+    .theme-toggle:hover,
+    .theme-toggle:focus-visible {
+      color: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .theme-toggle svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      fill: none;
+    }
+
+    .chat-logo {
+      width: 22px;
+      height: 22px;
+      border-radius: 3px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+
+    .about-hero {
+      display: flex;
+      align-items: center;
+      gap: var(--space-4);
+    }
+
+    .about-logo {
+      width: 72px;
+      height: 72px;
+      border-radius: 6px;
+      object-fit: cover;
+      border: 1px solid var(--rule-strong);
       flex-shrink: 0;
     }
 
@@ -1120,7 +1203,7 @@
       <div class="masthead-inner">
         <div class="masthead-left">
           <a class="masthead-brand" href="{{ url_for('index') }}">
-            <span class="masthead-mark" aria-hidden="true"></span>
+            <img class="masthead-logo" src="{{ url_for('static', filename='images/wireline-logo.jpg') }}" alt="Wireline logo">
             <span>Wireline</span>
           </a>
           <nav class="masthead-nav" aria-label="Primary">
@@ -1134,9 +1217,17 @@
             </a>
           </nav>
         </div>
-        {% if edition_date %}
-          <span class="masthead-edition">{{ edition_date }}</span>
-        {% endif %}
+        <div class="masthead-right">
+          {% if edition_date %}
+            <span class="masthead-edition">{{ edition_date }}</span>
+          {% endif %}
+          <button id="theme-toggle" class="theme-toggle" type="button" aria-label="Toggle dark mode" aria-pressed="false">
+            <svg id="theme-icon" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M13.5 9.8A5.5 5.5 0 0 1 6.2 2.5a5.5 5.5 0 1 0 7.3 7.3Z" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+            <span id="theme-label">Dark</span>
+          </button>
+        </div>
       </div>
     </div>
   </header>
@@ -1147,15 +1238,18 @@
   </main>
 
   <button id="chat-launcher" class="chat-launcher" type="button" aria-expanded="false" aria-controls="chat-drawer">
-    <span class="chat-launcher-dot" aria-hidden="true"></span>
+    <img class="chat-logo" src="{{ url_for('static', filename='images/wireline-logo.jpg') }}" alt="" aria-hidden="true">
     <span>Ask Wireline</span>
   </button>
 
   <section id="chat-drawer" class="chat-drawer" aria-label="Wireline news assistant" hidden>
     <div class="chat-head">
-      <div>
-        <h2 class="chat-title">Ask Wireline</h2>
-        <div id="chat-context-label" class="chat-sub">Grounded in today's briefings</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <img class="chat-logo" src="{{ url_for('static', filename='images/wireline-logo.jpg') }}" alt="" aria-hidden="true">
+        <div>
+          <h2 class="chat-title">Ask Wireline</h2>
+          <div id="chat-context-label" class="chat-sub">Grounded in today's briefings</div>
+        </div>
       </div>
       <button id="chat-close" class="chat-close" type="button" aria-label="Close assistant">&times;</button>
     </div>
@@ -1278,6 +1372,39 @@
         ev.preventDefault();
         submitQuestion(input.value);
       });
+    })();
+
+    (function () {
+      const toggle = document.getElementById("theme-toggle");
+      const label = document.getElementById("theme-label");
+      const icon = document.getElementById("theme-icon");
+      if (!toggle || !label || !icon) return;
+
+      const MOON_PATH = "M13.5 9.8A5.5 5.5 0 0 1 6.2 2.5a5.5 5.5 0 1 0 7.3 7.3Z";
+      const SUN_MARKUP = '<circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M12.6 3.4l-1.1 1.1M4.5 11.5l-1.1 1.1" stroke-linecap="round"/>';
+
+      function syncThemeUI() {
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        toggle.setAttribute("aria-pressed", isDark ? "true" : "false");
+        label.textContent = isDark ? "Light" : "Dark";
+        icon.innerHTML = isDark ? SUN_MARKUP : '<path d="' + MOON_PATH + '" stroke-linecap="round" stroke-linejoin="round" />';
+      }
+
+      toggle.addEventListener("click", function () {
+        const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+        const next = isDark ? "light" : "dark";
+        if (next === "dark") {
+          document.documentElement.setAttribute("data-theme", "dark");
+        } else {
+          document.documentElement.removeAttribute("data-theme");
+        }
+        try {
+          localStorage.setItem("wireline_theme", next);
+        } catch (_e) {}
+        syncThemeUI();
+      });
+
+      syncThemeUI();
     })();
   </script>
 </body>

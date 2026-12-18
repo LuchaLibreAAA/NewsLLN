@@ -35,6 +35,12 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
         assert "No summarized stories yet" in home_html
         assert "About Us" in home_html
         assert "https://github.com/LuchaLibreAAA" in home_html
+        assert "wireline-logo.jpg" in home_html
+        assert "theme-toggle" in home_html
+
+        logo_resp = client.get("/static/images/wireline-logo.jpg")
+        assert logo_resp.status_code == 200
+        logo_resp.close()
 
         about_resp = client.get("/about")
         assert about_resp.status_code == 200

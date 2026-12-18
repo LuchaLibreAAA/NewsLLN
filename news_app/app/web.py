@@ -39,7 +39,8 @@ REPO_URL = "https://github.com/LuchaLibreAAA/NewsLLN"
 DEFAULT_CATEGORIES = ["World", "India", "Tech", "Business", "Sports"]
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
-app = Flask(__name__, template_folder=str(TEMPLATE_DIR))
+STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+app = Flask(__name__, template_folder=str(TEMPLATE_DIR), static_folder=str(STATIC_DIR))
 
 _sync_started = False
 _sync_lock = threading.Lock()
