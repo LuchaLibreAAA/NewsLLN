@@ -4,20 +4,21 @@
 
 # Wireline
 
-### *Multi-Source RSS News Aggregator & Gemini-Powered Briefing Newspaper*
+### *NewsAPI-Powered Aggregator & Gemini Briefing Newspaper*
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![NewsAPI](https://img.shields.io/badge/NewsAPI-v2-1E40AF?style=for-the-badge)](https://newsapi.org/)
 [![Google Gemini](https://img.shields.io/badge/Google%20Gemini-3.5%20Flash--Lite-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Redis](https://img.shields.io/badge/Redis-Cached-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-16%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-19%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
-*Collects reporting from multiple newsrooms, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
+*Collects reporting from NewsAPI across global categories, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
 
-[Features](#-features) • [Architecture](#-architecture) • [Feed Roster](#-rss-feed-roster) • [Design](#-editorial-design-system) • [Quickstart](#-quickstart) • [API](#-web-routes--api) • [FAQ](#-troubleshooting--faq) • [Roadmap](#-roadmap)
+[Features](#-features) • [Architecture](#-architecture) • [Topic Roster](#-newsapi-topic-roster) • [Design](#-editorial-design-system) • [Quickstart](#-quickstart) • [API](#-web-routes--api) • [FAQ](#-troubleshooting--faq) • [Roadmap](#-roadmap)
 
 </div>
 
@@ -30,12 +31,12 @@
 
 | Feature | What It Does |
 |---|---|
-| 📡 **Multi-Feed RSS Ingestion** | Polls 8 live RSS feeds (up to 10 entries each), extracts clean article text via `trafilatura` (`>= 300` chars, capped at `3000`), and rescues slow feeds with 10s HTTP timeouts. |
-| 🖼️ **Editorial Photo Discovery** | Automatically grabs high-resolution `og:image` photos from article HTML, falling back to RSS `media_content` / `media_thumbnail` / `enclosures` with graceful error hiding. |
+| 📡 **NewsAPI v2 Ingestion** | Polls 5 NewsAPI topic streams (`top-headlines` & `everything`), extracts full article text via `trafilatura` when available, and falls back gracefully to NewsAPI descriptions/snippets. |
+| 🖼️ **Photos-First + Fallback Art** | Prioritizes `urlToImage` / `og:image` stories first in the feed and provides clean category SVG fallback illustrations so every card stays uniform. |
+| 🔍 **Live Search & On-Demand Sync** | `/api/search` queries both local summarized briefings and live NewsAPI `/v2/everything` results (Redis-cached), with one-click **Summarize into Wireline**. |
 | 🧩 **Event-Level Clustering** | Groups articles covering the same story within a **48-hour** window using stop-word stripping and **Jaccard keyword similarity** (`>= 0.35`). |
-| 🤖 **Two-Stage Gemini Briefings** | Stage 1 turns each article into a crisp headline + 3 bullets; Stage 2 synthesizes multi-source stories into a TL;DR, 3–5 cited takeaways (`[1]` `[2]`), and **Where reports differ**. |
-| 📰 **Newspaper UI + Infinite Scroll** | Asymmetric lead-story + supporting-rail layout on `/`, two-column archive feed with `IntersectionObserver` infinite scroll (`/api/stories`), and citation-linked detail pages (`/story/<id>`). |
-| ⏱️ **30-Minute Background Sync** | Built-in `BlockingScheduler` keeps the feed fresh every 30 minutes with `max_instances=1` overlap protection. |
+| 🤖 **Gemini Briefings & Chatbot** | Two-stage Gemini summarization plus **Ask Wireline** grounded news Q&A powered by a dedicated `GEMINI_CHAT_API_KEY`. |
+| 📰 **Editorial UI + Dark Mode** | Newsprint/dark-mode newspaper interface with continuous Redis-cached infinite scroll and citation-linked detail pages (`/story/<id>`). |
 
 ---
 
@@ -43,64 +44,61 @@
 
 ```mermaid
 flowchart LR
-    A["📡 8 RSS Feeds<br/>(BBC, Hindu, Guardian, TC, AJ)"] --> B["📥 app/ingest.py<br/>feedparser + trafilatura + og:image"]
+    A["📡 NewsAPI v2<br/>(top-headlines & everything)"] --> B["📥 app/ingest.py<br/>NewsAPI + trafilatura + urlToImage"]
     B --> C[("🗄️ SQLite<br/>news_app/data/news.db")]
     C --> D["🧠 app/summarize.py<br/>Per-article 3-bullet summary"]
-    D <--> E["✨ app/llm.py<br/>Google Gemini API + retries"]
+    D <--> E["✨ app/llm.py<br/>Google Gemini API + Redis cache"]
     D --> C
     C --> F["🧩 app/cluster.py<br/>48h Jaccard Similarity ≥ 0.35"]
     F --> C
     C --> G["📝 app/summarize.py<br/>Multi-source synthesis + id_map"]
     G <--> E
-    G --> H["🌐 app/web.py<br/>Flask + Jinja2 + /api/stories"]
+    G --> H["🌐 app/web.py<br/>Flask + /api/stories + /api/search + /api/chat"]
     I["⏱️ app/scheduler.py<br/>APScheduler (30m)"] -. triggers .-> B
 ```
 
 <details>
-<summary><b>End-to-End Sequence Diagram</b> (Ingestion → Clustering → Infinite Scroll)</summary>
+<summary><b>End-to-End Sequence Diagram</b> (NewsAPI Ingestion → Clustering → Infinite Scroll)</summary>
 
 ```mermaid
 sequenceDiagram
     autonumber
     participant S as ⏱️ Scheduler / CLI
-    participant I as 📥 Ingest & Extract
+    participant I as 📥 NewsAPI & Extract
     participant DB as 🗄️ SQLite
     participant G as ✨ Gemini API
-    participant W as 🌐 Flask UI
+    participant W as 🌐 Flask UI + Redis
 
-    S->>I: Run ingest_all() across 8 RSS feeds
-    I->>DB: Save article body (≤3000 chars) & image_url
+    S->>I: Run ingest_all() across NewsAPI topics
+    I->>DB: Save article body, urlToImage & source
     S->>G: Summarize up to MAX_ARTICLES_PER_RUN articles
     G-->>DB: Store 3-bullet article summary_json
     S->>DB: Cluster unassigned articles (48h Jaccard ≥ 0.35)
     S->>G: Synthesize multi-source stories with id_map
     G-->>DB: Store story TL;DR, bullets & disagreements
-    W->>DB: Load initial 12 stories on GET /
-    W->>DB: Load next pages via GET /api/stories?offset=...
+    W->>DB: Load initial 8 stories on GET / (cached in Redis)
+    W->>DB: Load next pages via GET /api/stories & live /api/search
 ```
 
 </details>
 
 ---
 
-## 📡 RSS Feed Roster
+## 📡 NewsAPI Topic Roster
 
 <details open>
-<summary><b>8 Active News Sources Across 5 Categories</b> (configured in <code>news_app/app/config.py</code>)</summary>
+<summary><b>5 NewsAPI Streams Across 5 Categories</b> (configured in <code>news_app/app/config.py</code>)</summary>
 
-| Outlet | Category | Feed URL |
-|---|---|---|
-| **BBC World** | `World` | `https://feeds.bbci.co.uk/news/world/rss.xml` |
-| **The Guardian World** | `World` | `https://www.theguardian.com/world/rss` |
-| **Al Jazeera** | `World` | `https://www.aljazeera.com/xml/rss/all.xml` |
-| **The Hindu** | `India` | `https://www.thehindu.com/news/national/feeder/default.rss` |
-| **BBC Tech** | `Tech` | `https://feeds.bbci.co.uk/news/technology/rss.xml` |
-| **TechCrunch** | `Tech` | `https://techcrunch.com/feed/` |
-| **BBC Business** | `Business` | `https://feeds.bbci.co.uk/news/business/rss.xml` |
-| **BBC Sport** | `Sports` | `https://feeds.bbci.co.uk/sport/rss.xml` |
+| Stream | Category | Endpoint | Query / Params |
+|---|---|---|---|
+| **Global Headlines** | `World` | `top-headlines` | `category=general, language=en` |
+| **India News** | `India` | `everything` | `q=India, language=en, sortBy=publishedAt` |
+| **Technology** | `Tech` | `top-headlines` | `category=technology, language=en` |
+| **Business** | `Business` | `top-headlines` | `category=business, language=en` |
+| **Sports** | `Sports` | `top-headlines` | `category=sports, language=en` |
 
 
-> To customize feeds, edit `FEEDS` in `news_app/app/config.py`. Each feed and article download is isolated in `try/except` with a 10-second timeout so one unreachable outlet never halts the pipeline.
+> To customize topics or queries, edit `NEWSAPI_TOPICS` in `news_app/app/config.py`. Topic fetches and search queries are cached in Redis for 15 minutes to minimize NewsAPI quota usage.
 
 </details>
 
@@ -128,7 +126,7 @@ sequenceDiagram
 |---|---|---|
 | 🐍 **Runtime** | Python `3.11+` | Core application & pipeline |
 | 🗄️ **Database** | `sqlite3` | Stores `sources`, `articles`, and `stories` |
-| 📰 **Parsing** | `feedparser`, `requests`, `trafilatura` | RSS parsing, HTTP fetching, text & image extraction |
+| 📰 **Ingestion** | `requests`, `trafilatura` | NewsAPI v2 fetching, HTML text extraction, and image discovery |
 | ✨ **LLM SDK** | `google-genai` (`gemini-3.5-flash-lite`) | Structured JSON summaries with retry backoff |
 | 🌐 **Web UI** | `Flask`, `Jinja2` | Server-rendered newspaper templates + JSON feed API |
 | ⏱️ **Jobs** | `APScheduler` | 30-minute background ingestion/summarization loop |
@@ -203,6 +201,7 @@ Copy-Item .env.example .env
 ```
 
 ```env
+NEWSAPI_KEY=your_newsapi_key_here
 GEMINI_API_KEY=your_key_here
 GEMINI_CHAT_API_KEY=your_chat_backup_key_here
 MODEL_NAME=gemini-3.5-flash-lite
@@ -214,6 +213,7 @@ REDIS_TTL_SECONDS=1800
 
 | Variable | Default | Description |
 |---|---|---|
+| `NEWSAPI_KEY` | *(required)* | NewsAPI v2 key used by `app/ingest.py` (`top-headlines` & `everything`) |
 | `GEMINI_API_KEY` | *(required)* | Primary Google Gemini API key for article & story summarization |
 | `GEMINI_CHAT_API_KEY` | `""` | Optional dedicated Gemini backup key used exclusively by `Ask Wireline` chat (`app/chat.py`) |
 | `MODEL_NAME` | `gemini-3.5-flash-lite` | Gemini model ID passed to `generate_content()` |
@@ -264,7 +264,8 @@ pytest -v
 - `tests/test_cluster.py` — validates keyword extraction, empty/identical/disjoint Jaccard edge cases, and `>= 0.35` vs `< 0.35` title clustering thresholds.
 - `tests/test_json_parse.py` — validates plain JSON, fenced ```` ```json ```` replies, noisy surrounding prose, and non-JSON fallback (`None`).
 - `tests/test_db.py` — validates source deduplication, article insertion, story lifecycle, and SQLite offset pagination.
-- `tests/test_web_and_ingest.py` — validates image URL extraction/safety, `/health`, `/`, `/api/stories`, `/story/<id>`, and XSS escaping.
+- `tests/test_ingest_newsapi.py` — validates NewsAPI `top-headlines` & `everything` ingestion, snippet fallback, and Redis response caching.
+- `tests/test_web_and_ingest.py` — validates image URL extraction/safety, `/health`, `/`, `/api/stories`, `/api/search`, `/story/<id>`, and XSS escaping.
 - `tests/test_cache.py` — validates Redis status/versioning, LLM API skip on cache hit, and `/api/stories` + `/story/<id>` Redis serving with zero repeat DB hits.
 - All unit tests run **100% offline** with no network or Gemini API calls.
 
@@ -272,9 +273,8 @@ pytest -v
 
 ## 🖼️ Image Extraction & Rendering
 
-- **Primary Source (`og:image`):** `app/ingest.py` calls `trafilatura.extract_metadata()` on the downloaded article HTML to pick up high-resolution publisher photos.
-- **RSS Fallback:** If HTML metadata has no image, ingestion checks RSS `media_content`, `media_thumbnail`, and `enclosures`.
-- **URL Validation & UI Fallback:** Only `http://` and `https://` URLs are stored and rendered, and `onerror` handlers hide broken hotlinks instead of showing broken-image boxes.
+- **Primary Source (`urlToImage` / `og:image`):** `app/ingest.py` reads NewsAPI's `urlToImage` first and falls back to `trafilatura.extract_metadata()` `og:image` from article HTML.
+- **Category SVG Fallback:** Stories without external photos render crisp category-specific `/fallback-image/<category>.svg` illustrations, and `onerror` swaps broken remote images cleanly.
 
 ### 6. Deploy on Render
 
@@ -306,10 +306,12 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 | `GET /about` | HTML | Creator profile (**SG**) and GitHub repository links. |
 | `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
 | `GET /api/stories?offset=8&limit=8` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`, `cache`) powering infinite scroll. |
+| `GET /api/search?q=ai` | JSON | Searches local briefings plus live NewsAPI `/v2/everything` articles (Redis-cached). |
+| `POST /api/search/ingest` | JSON | Ingests and summarizes up to 5 NewsAPI articles matching a search query. |
 | `POST /api/chat` | JSON | Grounded **Ask Wireline** chatbot Q&A across briefings or scoped to a single `story_id`. |
 | `GET /health` | JSON | Health check returning `{"status": "ok", "redis": "connected|unconfigured|unavailable"}`. |
 
-- **Infinite Scroll & Remote Redis Caching:** `/` renders the first **8** stories (`1` lead + `3` rail + `4` archive cards), then continuously loads batches of 8 via `IntersectionObserver` (`500px` root margin), viewport auto-fill, and scroll fallback. All feed pages, story briefings, RSS XML (15m TTL), seen URLs (24h TTL), and Gemini responses (7d TTL) are cached in Redis when `REDIS_URL` is configured (`X-Cache: HIT|MISS|BYPASS`), with automatic version bumping (`wireline:feed:version`) and page pre-warming after each pipeline run.
+- **Infinite Scroll & Remote Redis Caching:** `/` renders the first **8** stories (`1` lead + `3` rail + `4` archive cards), then continuously loads batches of 8 via `IntersectionObserver` (`500px` root margin), viewport auto-fill, and scroll fallback. All feed pages, story briefings, NewsAPI queries (15m TTL), seen URLs (24h TTL), and Gemini responses (7d TTL) are cached in Redis when `REDIS_URL` is configured (`X-Cache: HIT|MISS|BYPASS`), with automatic version bumping (`wireline:feed:version`) and page pre-warming after each pipeline run.
 - **Citation Jumps & `id_map`:** Each story stores an `id_map` (e.g., `{"a1": 14, "a2": 19}`) so `app/web.py` resolves LLM citation IDs into sequential `[1]`, `[2]` superscript anchors pointing to `#source-1`, `#source-2`.
 
 <details>
@@ -378,9 +380,9 @@ NewsLLN/
     ├── app/
     │   ├── cache.py            # Redis client, versioned keys & TTL helpers
     │   ├── chat.py             # Grounded Gemini Q&A assistant
-    │   ├── config.py           # Env vars & 8 RSS feed definitions
+    │   ├── config.py           # Env vars & NewsAPI topic definitions
     │   ├── db.py               # SQLite schema, migrations & queries
-    │   ├── ingest.py           # RSS fetch, trafilatura body & image extraction
+    │   ├── ingest.py           # NewsAPI v2 fetch, trafilatura body & image extraction
     │   ├── llm.py              # Google Gemini wrapper with 2x retry
     │   ├── cluster.py          # Stop-word filter & Jaccard clustering
     │   ├── summarize.py        # Per-article & story synthesis + JSON parser
@@ -397,6 +399,7 @@ NewsLLN/
         ├── test_chat.py            # Grounded chatbot & /api/chat tests
         ├── test_cluster.py         # Keyword & Jaccard similarity tests
         ├── test_db.py              # SQLite schema, CRUD & pagination tests
+        ├── test_ingest_newsapi.py  # NewsAPI ingestion, fallback & search tests
         ├── test_json_parse.py      # Fenced/noisy LLM JSON parsing tests
         └── test_web_and_ingest.py  # Flask routes, /health & image parsing tests
 ```

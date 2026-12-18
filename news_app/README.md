@@ -10,8 +10,9 @@ Application package for **Wireline** — see the root [README.md](../README.md) 
    .\venv\Scripts\Activate.ps1
    pip install -r requirements.txt
    ```
-2. Copy `.env.example` to `.env` and add your Gemini API key:
+2. Copy `.env.example` to `.env` and add your keys:
    ```env
+   NEWSAPI_KEY=your_newsapi_key_here
    GEMINI_API_KEY=your_key_here
    ```
 3. Run the pipeline once:
