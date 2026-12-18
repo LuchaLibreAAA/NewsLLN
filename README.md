@@ -299,7 +299,7 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 | Route | Type | Description |
 |---|---|---|
 | `GET /` | HTML | Latest edition feed (`1` lead story, `3` supporting rail stories, `4` initial grid stories + infinite scroll). |
-| `GET /about` | HTML | Creator profile (**Soumyashis Ghosh**) and GitHub repository links. |
+| `GET /about` | HTML | Creator profile (**SG**) and GitHub repository links. |
 | `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
 | `GET /api/stories?offset=8&limit=8` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`, `cache`) powering infinite scroll. |
 | `GET /health` | JSON | Health check returning `{"status": "ok", "redis": "connected|unconfigured|unavailable"}`. |

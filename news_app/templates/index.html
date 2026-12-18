@@ -35,11 +35,9 @@
 
       <section id="edition-hero" class="edition-hero" aria-label="Lead briefing">
         <article class="lead-story">
-          {% if lead.image_url %}
-            <a class="story-media lead-media" href="{{ url_for('story_detail', story_id=lead.id) }}" tabindex="-1" aria-hidden="true">
-              <img src="{{ lead.image_url }}" alt="{{ lead.headline }}" onerror="this.parentElement.style.display='none'">
-            </a>
-          {% endif %}
+          <a class="story-media lead-media" href="{{ url_for('story_detail', story_id=lead.id) }}" tabindex="-1" aria-hidden="true">
+            <img src="{{ lead.image_url }}" data-fallback="{{ lead.fallback_image_url }}" alt="{{ lead.headline }}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback;}">
+          </a>
           <div class="meta-row">
             {% if lead.category %}
               <span class="cat-label cat-label--lead">{{ lead.category }}</span>
@@ -64,7 +62,7 @@
           <div class="supporting-rail" aria-label="Supporting stories">
             {% for story in supporting %}
               <article class="rail-item">
-                <div class="rail-row{% if not story.image_url %} rail-row--no-img{% endif %}">
+                <div class="rail-row">
                   <div class="rail-text">
                     <div class="meta-row">
                       {% if story.category %}
@@ -85,11 +83,9 @@
                       <button type="button" class="save-btn" data-save-story="{{ story.id }}" data-story-json="{{ story|tojson|forceescape }}">Save</button>
                     </div>
                   </div>
-                  {% if story.image_url %}
-                    <a class="story-media rail-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
-                      <img src="{{ story.image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="this.parentElement.style.display='none'">
-                    </a>
-                  {% endif %}
+                  <a class="story-media rail-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
+                    <img src="{{ story.image_url }}" data-fallback="{{ story.fallback_image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback;}">
+                  </a>
                 </div>
               </article>
             {% endfor %}
@@ -102,11 +98,9 @@
         <section id="more-feed" class="feed-grid" aria-label="More briefings">
           {% for story in rest %}
             <article class="feed-item">
-              {% if story.image_url %}
-                <a class="story-media feed-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
-                  <img src="{{ story.image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="this.parentElement.style.display='none'">
-                </a>
-              {% endif %}
+              <a class="story-media feed-media" href="{{ url_for('story_detail', story_id=story.id) }}" tabindex="-1" aria-hidden="true">
+                <img src="{{ story.image_url }}" data-fallback="{{ story.fallback_image_url }}" alt="{{ story.headline }}" loading="lazy" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback;}">
+              </a>
               <div class="meta-row">
                 {% if story.category %}
                   <span class="cat-label">{{ story.category }}</span>
@@ -242,27 +236,39 @@
         if (story) toggleSaved(story);
       });
 
+      function safeMediaSrc(url, fallback) {
+        if (url && (url.startsWith("https://") || url.startsWith("http://") || url.startsWith("/fallback-image/"))) {
+          return url;
+        }
+        return fallback;
+      }
+
       function buildCard(story, variant) {
         const article = document.createElement("article");
         article.className = variant === "lead" ? "lead-story" : "feed-item";
 
-        if (story.image_url && (story.image_url.startsWith("https://") || story.image_url.startsWith("http://"))) {
-          const mediaLink = document.createElement("a");
-          mediaLink.className = variant === "lead" ? "story-media lead-media" : "story-media feed-media";
-          mediaLink.href = story.url;
-          mediaLink.tabIndex = -1;
-          mediaLink.setAttribute("aria-hidden", "true");
+        const fallbackUrl =
+          story.fallback_image_url ||
+          "/fallback-image/" + encodeURIComponent((story.category || "news").toLowerCase()) + ".svg";
+        const imgSrc = safeMediaSrc(story.image_url, fallbackUrl);
+        const mediaLink = document.createElement("a");
+        mediaLink.className = variant === "lead" ? "story-media lead-media" : "story-media feed-media";
+        mediaLink.href = story.url;
+        mediaLink.tabIndex = -1;
+        mediaLink.setAttribute("aria-hidden", "true");
 
-          const img = document.createElement("img");
-          img.src = story.image_url;
-          img.alt = story.headline || "";
-          img.loading = "lazy";
-          img.addEventListener("error", function () {
-            mediaLink.style.display = "none";
-          });
-          mediaLink.appendChild(img);
-          article.appendChild(mediaLink);
-        }
+        const img = document.createElement("img");
+        img.src = imgSrc;
+        img.alt = story.headline || "";
+        img.loading = "lazy";
+        img.addEventListener("error", function () {
+          if (img.src !== fallbackUrl && !img.dataset.fallbackApplied) {
+            img.dataset.fallbackApplied = "1";
+            img.src = fallbackUrl;
+          }
+        });
+        mediaLink.appendChild(img);
+        article.appendChild(mediaLink);
 
         const meta = document.createElement("div");
         meta.className = "meta-row";

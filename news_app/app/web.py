@@ -1,4 +1,5 @@
 from datetime import datetime
+import html
 import json
 import os
 from pathlib import Path
@@ -6,7 +7,7 @@ import threading
 from typing import Any
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from flask import Flask, abort, jsonify, make_response, render_template, request, url_for
+from flask import Flask, Response, abort, jsonify, make_response, render_template, request, url_for
 
 import app.config as config
 from app.cache import (
@@ -31,7 +32,7 @@ from app.db import (
 )
 
 PAGE_SIZE = 8
-AUTHOR_NAME = "Soumyashis Ghosh"
+AUTHOR_NAME = "SG"
 GITHUB_URL = "https://github.com/LuchaLibreAAA"
 REPO_URL = "https://github.com/LuchaLibreAAA/NewsLLN"
 DEFAULT_CATEGORIES = ["World", "India", "Tech", "Business", "Sports"]
@@ -61,6 +62,23 @@ def _safe_image_url(url: str | None) -> str:
     if url and isinstance(url, str) and url.startswith(("https://", "http://")):
         return url
     return ""
+
+
+def _fallback_image_url(category: str | None) -> str:
+    """Return the local editorial SVG fallback URL for a story category."""
+    slug = (category or "news").strip().lower()
+    slug = "".join(ch for ch in slug if ch.isalnum() or ch == "-") or "news"
+    return url_for("fallback_image", category=slug)
+
+
+_CATEGORY_MOTIFS: dict[str, str] = {
+    "world": '<circle cx="400" cy="195" r="54"/><ellipse cx="400" cy="195" rx="24" ry="54"/><line x1="346" y1="195" x2="454" y2="195"/><line x1="354" y1="168" x2="446" y2="168"/><line x1="354" y1="222" x2="446" y2="222"/>',
+    "india": '<circle cx="400" cy="195" r="52"/><circle cx="400" cy="195" r="10" fill="#D9381E" stroke="none"/><line x1="400" y1="143" x2="400" y2="247"/><line x1="348" y1="195" x2="452" y2="195"/><line x1="363" y1="158" x2="437" y2="232"/><line x1="437" y1="158" x2="363" y2="232"/>',
+    "tech": '<rect x="358" y="153" width="84" height="84" rx="6"/><rect x="380" y="175" width="40" height="40" rx="2" stroke="#D9381E"/><line x1="378" y1="138" x2="378" y2="153"/><line x1="422" y1="138" x2="422" y2="153"/><line x1="378" y1="237" x2="378" y2="252"/><line x1="422" y1="237" x2="422" y2="252"/><line x1="343" y1="175" x2="358" y2="175"/><line x1="343" y1="215" x2="358" y2="215"/><line x1="442" y1="175" x2="457" y2="175"/><line x1="442" y1="215" x2="457" y2="215"/>',
+    "business": '<polyline points="346,232 378,200 404,216 452,162"/><polyline points="428,162 452,162 452,186" stroke="#D9381E"/><line x1="342" y1="244" x2="458" y2="244"/>',
+    "sports": '<circle cx="400" cy="195" r="52"/><path d="M362 158 C388 184, 388 206, 362 232"/><path d="M438 158 C412 184, 412 206, 438 232"/><line x1="348" y1="195" x2="452" y2="195" stroke="#D9381E"/>',
+}
+_DEFAULT_MOTIF = '<rect x="352" y="152" width="96" height="86" rx="4"/><line x1="368" y1="174" x2="432" y2="174" stroke="#D9381E"/><line x1="368" y1="194" x2="432" y2="194"/><line x1="368" y1="212" x2="414" y2="212"/>'
 
 
 def _build_source_index(
@@ -96,6 +114,7 @@ def _serialize_story_card(row: Any) -> dict[str, Any] | None:
     except (TypeError, json.JSONDecodeError):
         return None
     story_id = int(row["id"])
+    fallback_url = _fallback_image_url(row["category"])
     return {
         "id": story_id,
         "url": url_for("story_detail", story_id=story_id),
@@ -104,7 +123,8 @@ def _serialize_story_card(row: Any) -> dict[str, Any] | None:
         "category": row["category"] or "",
         "article_count": int(row["article_count"] or 0),
         "last_updated": row["last_updated"] or "",
-        "image_url": _safe_image_url(row["image_url"]),
+        "image_url": _safe_image_url(row["image_url"]) or fallback_url,
+        "fallback_image_url": fallback_url,
     }
 
 
@@ -208,6 +228,7 @@ def _load_story_detail(
         bullets.append({"text": text, "source_nums": nums})
 
     disagreements = [str(d) for d in summary.get("disagreements", []) if d]
+    fallback_url = _fallback_image_url(row["category"])
     story_data = {
         "id": int(row["id"]),
         "headline": summary.get("headline") or row["title"] or "Untitled story",
@@ -215,7 +236,8 @@ def _load_story_detail(
         "category": row["category"] or "",
         "article_count": int(row["article_count"] or len(sources)),
         "last_updated": row["last_updated"] or "",
-        "image_url": _safe_image_url(row["image_url"]),
+        "image_url": _safe_image_url(row["image_url"]) or fallback_url,
+        "fallback_image_url": fallback_url,
         "bullets": bullets,
         "disagreements": disagreements,
     }
@@ -395,6 +417,33 @@ def story_detail(story_id: int) -> Any:
     story_data, sources, cache_state = loaded
     resp = make_response(render_template("story.html", story=story_data, sources=sources))
     resp.headers["X-Cache"] = cache_state
+    return resp
+
+
+@app.route("/fallback-image/<category>.svg")
+def fallback_image(category: str) -> Response:
+    """Serve a lightweight editorial SVG fallback image for a story category."""
+    key = category.strip().lower()
+    label = html.escape((category.strip() or "News").upper()[:24])
+    motif = _CATEGORY_MOTIFS.get(key, _DEFAULT_MOTIF)
+    svg = f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-label="{label} briefing illustration">
+  <rect width="800" height="450" fill="#EFECE6"/>
+  <g stroke="#121212" stroke-opacity="0.07" stroke-width="1">
+    <line x1="0" y1="90" x2="800" y2="90"/>
+    <line x1="0" y1="360" x2="800" y2="360"/>
+    <line x1="160" y1="0" x2="160" y2="450"/>
+    <line x1="640" y1="0" x2="640" y2="450"/>
+  </g>
+  <rect x="44" y="38" width="12" height="12" fill="#D9381E"/>
+  <text x="66" y="49" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="14" font-weight="600" letter-spacing="2" fill="#625F5A">WIRELINE</text>
+  <g fill="none" stroke="#121212" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+    {motif}
+  </g>
+  <text x="400" y="312" text-anchor="middle" font-family="ui-monospace, Menlo, Consolas, monospace" font-size="16" font-weight="600" letter-spacing="3" fill="#625F5A">{label}</text>
+</svg>"""
+    resp = make_response(svg)
+    resp.headers["Content-Type"] = "image/svg+xml; charset=utf-8"
+    resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp
 
 

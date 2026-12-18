@@ -34,11 +34,9 @@
         <h1 class="story-title">{{ story.headline }}</h1>
       </header>
 
-      {% if story.image_url %}
-        <div class="story-media briefing-media">
-          <img src="{{ story.image_url }}" alt="{{ story.headline }}" onerror="this.parentElement.style.display='none'">
-        </div>
-      {% endif %}
+      <div class="story-media briefing-media">
+        <img src="{{ story.image_url }}" data-fallback="{{ story.fallback_image_url }}" alt="{{ story.headline }}" onerror="if(this.dataset.fallback && this.src !== this.dataset.fallback){this.onerror=null;this.src=this.dataset.fallback;}">
+      </div>
 
       <section class="briefing-box" aria-labelledby="briefing-heading">
         <h2 id="briefing-heading" class="section-heading">Briefing</h2>

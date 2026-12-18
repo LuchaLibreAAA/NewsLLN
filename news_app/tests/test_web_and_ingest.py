@@ -39,13 +39,20 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
         about_resp = client.get("/about")
         assert about_resp.status_code == 200
         about_html = about_resp.get_data(as_text=True)
-        assert "Soumyashis Ghosh" in about_html
+        assert "SG" in about_html
+        assert "Soumyashis" not in about_html
         assert "https://github.com/LuchaLibreAAA/NewsLLN" in about_html
+
+        svg_resp = client.get("/fallback-image/tech.svg")
+        assert svg_resp.status_code == 200
+        assert "image/svg+xml" in svg_resp.headers["Content-Type"]
+        assert "TECH" in svg_resp.get_data(as_text=True)
 
         assert client.get("/story/999").status_code == 404
 
         src_id = db.insert_source("BBC World", "https://example.com/bbc.xml", "World")
         db.insert_article(src_id, "https://example.com/1", "Title", "Body", "2026-12-17", "https://example.com/p.jpg")
+        db.insert_article(src_id, "https://example.com/2", "No Image Story", "Body", "2026-12-17", None)
         st_id = db.create_story("Title", "World")
         db.assign_article_to_story(1, st_id)
         db.save_story_summary(
@@ -61,21 +68,30 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
             ),
             "Headline",
         )
+        st2_id = db.create_story("No Image Story", "Tech")
+        db.assign_article_to_story(2, st2_id)
+        db.save_story_summary(
+            st2_id,
+            json.dumps({"headline": "Fallback Test", "tldr": "Briefing.", "bullets": []}),
+            "Fallback Test",
+        )
 
         api = client.get("/api/stories?offset=0&limit=5").get_json()
-        assert len(api["stories"]) == 1
-        assert api["has_more"] is False
+        assert len(api["stories"]) == 2
+        assert api["has_more"] is True
+        no_img_card = next(s for s in api["stories"] if s["headline"] == "Fallback Test")
+        assert no_img_card["image_url"] == "/fallback-image/tech.svg"
 
         cat_match = client.get("/api/stories?category=World").get_json()
         assert len(cat_match["stories"]) == 1
         cat_miss = client.get("/api/stories?category=Sports").get_json()
         assert len(cat_miss["stories"]) == 0
         q_match = client.get("/api/stories?q=Briefing").get_json()
-        assert len(q_match["stories"]) == 1
+        assert len(q_match["stories"]) == 2
 
         st = client.get("/api/status").get_json()
-        assert st["story_count"] == 1
-        assert st["article_count"] == 1
+        assert st["story_count"] == 2
+        assert st["article_count"] == 2
 
         detail = client.get(f"/story/{st_id}").get_data(as_text=True)
         assert "Where reports differ" in detail
