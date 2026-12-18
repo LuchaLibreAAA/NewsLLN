@@ -11,17 +11,20 @@ from flask import Flask, Response, abort, jsonify, make_response, render_templat
 
 import app.config as config
 from app.cache import (
+    bump_feed_version,
     cache_status,
     feed_count_key,
     feed_page_key,
     get_cached_json,
     get_cached_text,
     get_feed_version,
+    search_cache_key,
     set_cached_json,
     set_cached_text,
     story_detail_key,
 )
 from app.chat import answer_question
+from app.cluster import cluster_articles
 from app.db import (
     count_articles,
     count_summarized_stories,
@@ -31,6 +34,8 @@ from app.db import (
     list_categories,
     list_stories,
 )
+from app.ingest import ingest_search_topic, search_newsapi
+from app.summarize import summarize_articles, summarize_stories
 
 PAGE_SIZE = 8
 AUTHOR_NAME = "SG"
@@ -407,6 +412,78 @@ def api_stories() -> Any:
     )
     resp.headers["X-Cache"] = cache_state
     return resp
+
+
+@app.route("/api/search")
+def api_search() -> Any:
+    """Search local summarized briefings and live NewsAPI articles (Redis-cached)."""
+    query = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip()
+    if not query:
+        return jsonify({"error": "Search query 'q' is required"}), 400
+
+    version = get_feed_version()
+    cache_key = search_cache_key(f"v{version}:{category.lower()}:{query}")
+    cached = get_cached_json(cache_key)
+    if isinstance(cached, dict):
+        resp = make_response(jsonify({**cached, "cache": "HIT"}))
+        resp.headers["X-Cache"] = "HIT"
+        return resp
+
+    briefings, has_more, next_offset, _, total = _load_story_page(
+        PAGE_SIZE,
+        0,
+        category=category,
+        query=query,
+    )
+    live_articles: list[dict[str, Any]] = []
+    if config.NEWSAPI_KEY:
+        try:
+            live_articles = search_newsapi(query, limit=6)
+        except Exception as exc:
+            print(f"Live NewsAPI search skipped: {exc}")
+
+    payload = {
+        "query": query,
+        "briefings": briefings,
+        "total_briefings": total,
+        "has_more": has_more,
+        "next_offset": next_offset,
+        "live_articles": live_articles,
+    }
+    stored = set_cached_json(cache_key, payload, ttl=900)
+    state = "MISS" if stored else "BYPASS"
+    resp = make_response(jsonify({**payload, "cache": state}))
+    resp.headers["X-Cache"] = state
+    return resp
+
+
+@app.route("/api/search/ingest", methods=["POST"])
+def api_search_ingest() -> Any:
+    """Fetch and summarize up to 5 NewsAPI articles for a searched topic."""
+    data = request.get_json(silent=True) or {}
+    query = str(data.get("query", "")).strip()
+    if not query:
+        return jsonify({"error": "Search query is required"}), 400
+    if not config.NEWSAPI_KEY:
+        return jsonify({"error": "NEWSAPI_KEY is not configured"}), 400
+    if not config.GEMINI_API_KEY or config.GEMINI_API_KEY == "your_key_here":
+        return jsonify({"error": "GEMINI_API_KEY is not configured"}), 400
+
+    saved = ingest_search_topic(query, limit=5)
+    summarized_articles = summarize_articles(limit=5)
+    new_stories = cluster_articles()
+    summarized_stories = summarize_stories()
+    bump_feed_version()
+    warm_feed_cache()
+    return jsonify(
+        {
+            "saved": saved,
+            "summarized_articles": summarized_articles,
+            "new_stories": new_stories,
+            "summarized_stories": summarized_stories,
+        }
+    )
 
 
 @app.route("/api/status")
