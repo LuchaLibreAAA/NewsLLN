@@ -66,7 +66,7 @@
       {% endif %}
     </section>
 
-    {% if rest %}
+    {% if rest or has_more %}
       <div class="section-divider-label">More briefings</div>
       <section id="more-feed" class="feed-grid" aria-label="More briefings">
         {% for story in rest %}
@@ -110,6 +110,7 @@
         </div>
         {% if has_more %}
           <button id="load-more-btn" type="button" class="load-more-btn">Load more briefings</button>
+          <p id="cache-note" class="feed-end-note" aria-live="polite"></p>
           <div id="scroll-sentinel" aria-hidden="true"></div>
         {% else %}
           <p class="feed-end-note">All briefings loaded.</p>
@@ -123,19 +124,21 @@
     </section>
   {% endif %}
 
-  {% if rest and has_more %}
+  {% if has_more %}
     <script>
       (function () {
         const feed = document.getElementById("more-feed");
         const statusEl = document.getElementById("feed-status");
         const skeleton = document.getElementById("feed-skeleton");
         const loadBtn = document.getElementById("load-more-btn");
+        const cacheNote = document.getElementById("cache-note");
         const sentinel = document.getElementById("scroll-sentinel");
         if (!feed || !statusEl) return;
 
         let nextOffset = Number(statusEl.dataset.nextOffset || "0");
         let hasMore = statusEl.dataset.hasMore === "true";
         let loading = false;
+        let scrollScheduled = false;
 
         function buildCard(story) {
           const article = document.createElement("article");
@@ -217,6 +220,12 @@
           statusEl.appendChild(note);
         }
 
+        function sentinelNearViewport() {
+          if (!sentinel) return false;
+          const rect = sentinel.getBoundingClientRect();
+          return rect.top <= window.innerHeight + 500;
+        }
+
         async function loadMore() {
           if (loading || !hasMore) return;
           loading = true;
@@ -228,6 +237,10 @@
             if (!resp.ok) throw new Error("Failed to load stories");
             const data = await resp.json();
             if (loadBtn) loadBtn.textContent = "Load more briefings";
+            if (cacheNote) {
+              const state = data.cache || resp.headers.get("X-Cache") || "";
+              cacheNote.textContent = state === "HIT" ? "Served from Redis cache" : "";
+            }
             const items = Array.isArray(data.stories) ? data.stories : [];
             for (const story of items) {
               feed.appendChild(buildCard(story));
@@ -246,9 +259,9 @@
             if (skeleton) skeleton.classList.remove("is-visible");
             if (loadBtn && hasMore) {
               loadBtn.disabled = false;
-              if (loadBtn.textContent === "Load more briefings") {
-                loadBtn.textContent = "Load more briefings";
-              }
+            }
+            if (hasMore && sentinelNearViewport()) {
+              window.requestAnimationFrame(loadMore);
             }
           }
         }
@@ -257,6 +270,21 @@
           loadBtn.addEventListener("click", loadMore);
         }
 
+        window.addEventListener(
+          "scroll",
+          function () {
+            if (scrollScheduled || !hasMore) return;
+            scrollScheduled = true;
+            window.requestAnimationFrame(function () {
+              scrollScheduled = false;
+              if (sentinelNearViewport()) {
+                loadMore();
+              }
+            });
+          },
+          { passive: true }
+        );
+
         if ("IntersectionObserver" in window && sentinel) {
           const observer = new IntersectionObserver(
             function (entries) {
@@ -264,7 +292,7 @@
                 loadMore();
               }
             },
-            { rootMargin: "300px 0px" }
+            { rootMargin: "500px 0px" }
           );
           observer.observe(sentinel);
         }
