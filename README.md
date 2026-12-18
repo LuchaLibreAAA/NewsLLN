@@ -272,6 +272,16 @@ pytest -v
 - **RSS Fallback:** If HTML metadata has no image, ingestion checks RSS `media_content`, `media_thumbnail`, and `enclosures`.
 - **URL Validation & UI Fallback:** Only `http://` and `https://` URLs are stored and rendered, and `onerror` handlers hide broken hotlinks instead of showing broken-image boxes.
 
+### 6. Deploy on Render
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/LuchaLibreAAA/NewsLLN)
+
+This repository includes [render.yaml](render.yaml) to provision both:
+- **`wireline-news`** — Python Web Service (`gunicorn app.web:app`, `/health` check, background sync enabled via `ENABLE_BACKGROUND_SYNC=true`)
+- **`wireline-redis`** — Managed Redis-compatible Key Value cache (`REDIS_URL` wired automatically)
+
+When prompted on Render, enter your `GEMINI_API_KEY` and deploy.
+
 ---
 
 ## 🧩 Story Clustering Logic
@@ -289,6 +299,7 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 | Route | Type | Description |
 |---|---|---|
 | `GET /` | HTML | Latest edition feed (`1` lead story, `3` supporting rail stories, `4` initial grid stories + infinite scroll). |
+| `GET /about` | HTML | Creator profile (**Soumyashis Ghosh**) and GitHub repository links. |
 | `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
 | `GET /api/stories?offset=8&limit=8` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`, `cache`) powering infinite scroll. |
 | `GET /health` | JSON | Health check returning `{"status": "ok", "redis": "connected|unconfigured|unavailable"}`. |
@@ -352,6 +363,7 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 ```text
 NewsLLN/
 ├── README.md                   # You are here
+├── render.yaml                 # Render Blueprint (Web Service + Key Value cache)
 ├── design.md                   # Editorial UI design direction
 ├── implementation.md           # Step-by-step Python MVP spec
 ├── mvp.md                      # Product vision & V1/V2 architecture
@@ -370,6 +382,7 @@ NewsLLN/
     │   ├── scheduler.py        # 30-minute APScheduler daemon
     │   └── web.py              # Flask routes, /api/stories & template helpers
     ├── templates/
+    │   ├── about.html          # Creator & GitHub links page
     │   ├── base.html           # Masthead, design tokens & CSS grid
     │   ├── index.html          # Asymmetric newspaper feed + infinite scroll
     │   └── story.html          # Briefing detail view + citation anchors

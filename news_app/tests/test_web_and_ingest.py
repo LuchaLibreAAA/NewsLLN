@@ -31,7 +31,17 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
         assert health_json["status"] == "ok"
         assert "redis" in health_json
 
-        assert "No summarized stories yet" in client.get("/").get_data(as_text=True)
+        home_html = client.get("/").get_data(as_text=True)
+        assert "No summarized stories yet" in home_html
+        assert "Soumyashis Ghosh" in home_html
+        assert "https://github.com/LuchaLibreAAA" in home_html
+
+        about_resp = client.get("/about")
+        assert about_resp.status_code == 200
+        about_html = about_resp.get_data(as_text=True)
+        assert "Soumyashis Ghosh" in about_html
+        assert "https://github.com/LuchaLibreAAA/NewsLLN" in about_html
+
         assert client.get("/story/999").status_code == 404
 
         src_id = db.insert_source("BBC World", "https://example.com/bbc.xml", "World")

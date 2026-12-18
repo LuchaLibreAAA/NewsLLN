@@ -1,8 +1,11 @@
 from datetime import datetime
 import json
+import os
 from pathlib import Path
+import threading
 from typing import Any
 
+from apscheduler.schedulers.background import BackgroundScheduler
 from flask import Flask, abort, jsonify, make_response, render_template, request, url_for
 
 from app.cache import (
@@ -13,11 +16,24 @@ from app.cache import (
     set_cached_json,
     story_detail_key,
 )
-from app.db import get_story, get_story_articles, list_stories
+from app.db import get_story, get_story_articles, init_db, list_stories
 
 PAGE_SIZE = 8
+AUTHOR_NAME = "Soumyashis Ghosh"
+GITHUB_URL = "https://github.com/LuchaLibreAAA"
+REPO_URL = "https://github.com/LuchaLibreAAA/NewsLLN"
+
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
 app = Flask(__name__, template_folder=str(TEMPLATE_DIR))
+
+_sync_started = False
+_sync_lock = threading.Lock()
+
+
+@app.before_request
+def ensure_db_initialized() -> None:
+    """Ensure SQLite tables exist before handling requests."""
+    init_db()
 
 
 @app.context_processor
@@ -181,6 +197,33 @@ def warm_feed_cache(max_pages: int = 5) -> int:
     return warmed
 
 
+def start_background_sync_if_enabled() -> None:
+    """Start boot ingestion and 30-minute scheduler when ENABLE_BACKGROUND_SYNC=true."""
+    global _sync_started
+    if os.getenv("ENABLE_BACKGROUND_SYNC", "").lower() != "true":
+        return
+    with _sync_lock:
+        if _sync_started:
+            return
+        _sync_started = True
+
+    from app.pipeline import run_pipeline
+
+    def _safe_sync() -> None:
+        try:
+            run_pipeline()
+        except Exception as exc:
+            print(f"Background pipeline sync failed: {exc}")
+
+    init_db()
+    if not list_stories(1):
+        threading.Thread(target=_safe_sync, daemon=True).start()
+
+    scheduler = BackgroundScheduler()
+    scheduler.add_job(_safe_sync, trigger="interval", minutes=30, max_instances=1)
+    scheduler.start()
+
+
 @app.route("/")
 def index() -> Any:
     """Render the home page with the initial page of summarized stories."""
@@ -196,6 +239,17 @@ def index() -> Any:
     )
     resp.headers["X-Cache"] = cache_state
     return resp
+
+
+@app.route("/about")
+def about() -> str:
+    """Render the creator and GitHub repository page."""
+    return render_template(
+        "about.html",
+        author_name=AUTHOR_NAME,
+        github_url=GITHUB_URL,
+        repo_url=REPO_URL,
+    )
 
 
 @app.route("/api/stories")
@@ -241,6 +295,8 @@ def health() -> Any:
     """Return service health status JSON including Redis connectivity."""
     return jsonify({"status": "ok", "redis": cache_status()})
 
+
+start_background_sync_if_enabled()
 
 if __name__ == "__main__":
     app.run(debug=True)

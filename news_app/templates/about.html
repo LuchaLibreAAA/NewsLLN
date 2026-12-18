@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+
+{% block title %}Soumyashis Ghosh — Wireline{% endblock %}
+
+{% block content %}
+  <div class="briefing-column">
+    <a class="back-link" href="{{ url_for('index') }}">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M10.5 3.5L6 8l4.5 4.5" stroke-linecap="round" stroke-linejoin="round" />
+      </svg>
+      <span>Back to stories</span>
+    </a>
+
+    <article>
+      <header class="story-header">
+        <div class="meta-row">
+          <span class="cat-label cat-label--lead">Creator</span>
+          <span class="meta-sep" aria-hidden="true">/</span>
+          <span>Wireline News Briefing</span>
+        </div>
+        <h1 class="story-title">{{ author_name }}</h1>
+      </header>
+
+      <section class="briefing-box" aria-labelledby="about-heading">
+        <h2 id="about-heading" class="section-heading">About the project</h2>
+        <p class="briefing-text">
+          Wireline is built by <strong>{{ author_name }}</strong> to gather multi-source RSS reporting, group articles covering the same event, and generate concise, citation-linked news briefings with Google Gemini and Redis caching.
+        </p>
+        <p class="provenance-note">
+          Explore the source code and projects on
+          <a href="{{ github_url }}" target="_blank" rel="noopener noreferrer">GitHub (@LuchaLibreAAA)</a>
+          or open the
+          <a href="{{ repo_url }}" target="_blank" rel="noopener noreferrer">Wireline repository</a>.
+        </p>
+      </section>
+
+      <section class="sources-section" aria-labelledby="links-heading">
+        <h2 id="links-heading" class="section-heading">Links</h2>
+        <ol class="sources-list">
+          <li class="source-row">
+            <span class="source-num">[1]</span>
+            <div class="source-body">
+              <span class="publisher-pill">GitHub Profile</span>
+              <a class="source-link" href="{{ github_url }}" target="_blank" rel="noopener noreferrer">{{ github_url }}</a>
+            </div>
+          </li>
+          <li class="source-row">
+            <span class="source-num">[2]</span>
+            <div class="source-body">
+              <span class="publisher-pill">Repository</span>
+              <a class="source-link" href="{{ repo_url }}" target="_blank" rel="noopener noreferrer">{{ repo_url }}</a>
+            </div>
+          </li>
+        </ol>
+      </section>
+    </article>
+  </div>
+{% endblock %}
