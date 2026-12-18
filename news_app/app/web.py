@@ -10,13 +10,22 @@ from flask import Flask, abort, jsonify, make_response, render_template, request
 
 from app.cache import (
     cache_status,
+    feed_count_key,
     feed_page_key,
     get_cached_json,
+    get_cached_text,
     get_feed_version,
     set_cached_json,
+    set_cached_text,
     story_detail_key,
 )
-from app.db import get_story, get_story_articles, init_db, list_stories
+from app.db import (
+    count_summarized_stories,
+    get_story,
+    get_story_articles,
+    init_db,
+    list_stories,
+)
 
 PAGE_SIZE = 8
 AUTHOR_NAME = "Soumyashis Ghosh"
@@ -94,31 +103,54 @@ def _serialize_story_card(row: Any) -> dict[str, Any] | None:
     }
 
 
+def _get_total_stories(version: int) -> int:
+    """Return total summarized story count, cached in Redis per feed version."""
+    c_key = feed_count_key(version)
+    cached = get_cached_text(c_key)
+    if cached is not None:
+        try:
+            return max(0, int(cached))
+        except ValueError:
+            pass
+    total = count_summarized_stories()
+    set_cached_text(c_key, str(total))
+    return total
+
+
 def _load_story_page(
     limit: int,
     offset: int,
 ) -> tuple[list[dict[str, Any]], bool, int, str]:
-    """Load one page of summarized story cards, using Redis cache when available."""
+    """Load one page of summarized stories from Redis cache with endless wrap-around."""
     version = get_feed_version()
-    key = feed_page_key(version, limit, offset)
+    total = _get_total_stories(version)
+    if total == 0:
+        return [], False, 0, "BYPASS"
+
+    effective_offset = offset % total if total > 1 else 0
+    if total <= 1 and offset >= total:
+        return [], False, offset, "BYPASS"
+
+    key = feed_page_key(version, limit, effective_offset)
     cached = get_cached_json(key)
     if isinstance(cached, dict) and isinstance(cached.get("stories"), list):
-        return (
-            cached["stories"],
-            bool(cached.get("has_more", False)),
-            int(cached.get("next_offset", offset)),
-            "HIT",
-        )
+        stories = cached["stories"]
+        has_more = total > 1
+        next_offset = offset + len(stories)
+        return stories, has_more, next_offset, "HIT"
 
-    rows = list_stories(limit + 1, offset=offset)
-    has_more = len(rows) > limit
-    page_rows = rows[:limit]
-    cards = [card for row in page_rows if (card := _serialize_story_card(row)) is not None]
-    next_offset = offset + len(page_rows)
+    rows = list_stories(limit, offset=effective_offset)
+    if total > limit and len(rows) < limit:
+        remaining = limit - len(rows)
+        rows = list(rows) + list(list_stories(remaining, offset=0))
+
+    cards = [card for row in rows if (card := _serialize_story_card(row)) is not None]
+    has_more = total > 1
+    next_offset = offset + len(cards)
     payload = {
         "stories": cards,
         "has_more": has_more,
-        "next_offset": next_offset,
+        "next_offset": len(cards),
     }
     stored = set_cached_json(key, payload)
     return cards, has_more, next_offset, ("MISS" if stored else "BYPASS")
@@ -183,17 +215,20 @@ def _load_story_detail(
     return story_data, sources, ("MISS" if stored else "BYPASS")
 
 
-def warm_feed_cache(max_pages: int = 5) -> int:
+def warm_feed_cache(max_pages: int = 8) -> int:
     """Pre-populate initial feed pages in Redis and return pages warmed."""
     warmed = 0
     with app.test_request_context():
-        for page in range(max_pages):
-            _, has_more, _, state = _load_story_page(PAGE_SIZE, page * PAGE_SIZE)
+        version = get_feed_version()
+        total = _get_total_stories(version)
+        if total == 0:
+            return 0
+        total_pages = min(max_pages, (total + PAGE_SIZE - 1) // PAGE_SIZE)
+        for page in range(total_pages):
+            _, _, _, state = _load_story_page(PAGE_SIZE, page * PAGE_SIZE)
             if state == "BYPASS":
                 break
             warmed += 1
-            if not has_more:
-                break
     return warmed
 
 

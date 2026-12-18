@@ -87,6 +87,11 @@ def feed_page_key(version: int, limit: int, offset: int) -> str:
     return f"wireline:feed:v{version}:p:{limit}:{offset}"
 
 
+def feed_count_key(version: int) -> str:
+    """Return the versioned Redis key for the total summarized story count."""
+    return f"wireline:feed:v{version}:count"
+
+
 def story_detail_key(version: int, story_id: int) -> str:
     """Return the versioned Redis key for a story briefing payload."""
     return f"wireline:story:v{version}:{story_id}"

@@ -136,6 +136,20 @@ def test_web_infinite_scroll_and_detail_served_from_redis(tmp_path: Path) -> Non
                 assert r2.headers["X-Cache"] == "HIT"
                 assert len(r2.get_json()["stories"]) == 8
 
+            # Scroll past total (10): page at offset=8 returns 8 items (2 remaining + 6 wrapped) and keeps has_more=True
+            r3 = client.get("/api/stories?offset=8&limit=8")
+            assert r3.status_code == 200
+            j3 = r3.get_json()
+            assert len(j3["stories"]) == 8
+            assert j3["has_more"] is True
+            assert j3["next_offset"] == 16
+
+            # Next wrapped cycle (offset=16 -> effective_offset=6) also stays continuous
+            r4 = client.get("/api/stories?offset=16&limit=8")
+            assert r4.status_code == 200
+            assert len(r4.get_json()["stories"]) == 8
+            assert r4.get_json()["has_more"] is True
+
             d1 = client.get("/story/1")
             assert d1.status_code == 200
             assert d1.headers["X-Cache"] == "MISS"

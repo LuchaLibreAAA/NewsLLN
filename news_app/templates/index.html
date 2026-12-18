@@ -296,6 +296,10 @@
           );
           observer.observe(sentinel);
         }
+
+        if (hasMore && sentinelNearViewport()) {
+          window.requestAnimationFrame(loadMore);
+        }
       })();
     </script>
   {% endif %}

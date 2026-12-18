@@ -275,6 +275,21 @@ def save_story_summary(story_id: int, summary_json: str, title: str) -> None:
         conn.close()
 
 
+def count_summarized_stories() -> int:
+    """Return total count of stories that have a generated summary_json."""
+    conn = get_conn()
+    try:
+        row = conn.execute(
+            """
+            SELECT COUNT(*) AS cnt FROM stories
+            WHERE summary_json IS NOT NULL AND summary_json != ''
+            """
+        ).fetchone()
+        return int(row["cnt"]) if row is not None else 0
+    finally:
+        conn.close()
+
+
 def list_stories(limit: int, offset: int = 0) -> list[sqlite3.Row]:
     """Return summarized stories ordered by newest last_updated first."""
     conn = get_conn()
