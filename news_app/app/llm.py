@@ -3,19 +3,28 @@ import time
 from google import genai
 from google.genai import types
 
-from app.config import GEMINI_API_KEY, MODEL_NAME
+import app.config as config
+from app.cache import get_cached_text, make_hash_key, set_cached_text
+
+LLM_CACHE_TTL_SECONDS = 604800  # 7 days
 
 
 def ask_llm(system: str, user: str) -> str:
-    """Send one request to Gemini and return the reply text."""
-    if not GEMINI_API_KEY or GEMINI_API_KEY == "your_key_here":
+    """Send one request to Gemini (with Redis caching) and return the reply text."""
+    cache_key = make_hash_key("llm", config.MODEL_NAME, system, user)
+    cached = get_cached_text(cache_key)
+    if cached is not None:
+        return cached
+
+    if not config.GEMINI_API_KEY or config.GEMINI_API_KEY == "your_key_here":
         raise ValueError("GEMINI_API_KEY is not configured in .env")
-    client = genai.Client(api_key=GEMINI_API_KEY)
+
+    client = genai.Client(api_key=config.GEMINI_API_KEY)
     last_error: Exception | None = None
     for attempt in range(3):
         try:
             response = client.models.generate_content(
-                model=MODEL_NAME,
+                model=config.MODEL_NAME,
                 contents=user,
                 config=types.GenerateContentConfig(
                     system_instruction=system,
@@ -24,6 +33,7 @@ def ask_llm(system: str, user: str) -> str:
             )
             if not response.text:
                 raise ValueError("Empty response text from Gemini")
+            set_cached_text(cache_key, response.text, ttl=LLM_CACHE_TTL_SECONDS)
             return response.text
         except Exception as exc:
             last_error = exc
