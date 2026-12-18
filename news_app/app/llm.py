@@ -9,17 +9,18 @@ from app.cache import get_cached_text, make_hash_key, set_cached_text
 LLM_CACHE_TTL_SECONDS = 604800  # 7 days
 
 
-def ask_llm(system: str, user: str) -> str:
+def ask_llm(system: str, user: str, api_key: str | None = None) -> str:
     """Send one request to Gemini (with Redis caching) and return the reply text."""
     cache_key = make_hash_key("llm", config.MODEL_NAME, system, user)
     cached = get_cached_text(cache_key)
     if cached is not None:
         return cached
 
-    if not config.GEMINI_API_KEY or config.GEMINI_API_KEY == "your_key_here":
-        raise ValueError("GEMINI_API_KEY is not configured in .env")
+    selected_key = (config.GEMINI_API_KEY if api_key is None else api_key).strip()
+    if not selected_key or selected_key == "your_key_here":
+        raise ValueError("Gemini API key is not configured in .env")
 
-    client = genai.Client(api_key=config.GEMINI_API_KEY)
+    client = genai.Client(api_key=selected_key)
     last_error: Exception | None = None
     for attempt in range(3):
         try:

@@ -1,10 +1,13 @@
 import json
 from pathlib import Path
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
+import app.cache as cache
 import app.chat as chat
 import app.config as cfg
 import app.db as db
+import app.llm as llm
 import app.web as web
 
 
@@ -62,3 +65,47 @@ def test_chat_endpoint_and_story_grounding(tmp_path: Path) -> None:
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_chat_uses_dedicated_backup_key_only(tmp_path: Path) -> None:
+    """Verify chat uses GEMINI_CHAT_API_KEY while default ask_llm uses GEMINI_API_KEY."""
+    orig_db = db.DB_PATH
+    orig_key = cfg.GEMINI_API_KEY
+    orig_chat_key = cfg.GEMINI_CHAT_API_KEY
+    orig_redis = cfg.REDIS_URL
+    cache.reset_cache_state()
+
+    try:
+        db_path = str(tmp_path / "key_iso.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        cfg.REDIS_URL = ""
+        cfg.GEMINI_API_KEY = "primary-summarize-key"
+        cfg.GEMINI_CHAT_API_KEY = "dedicated-chat-key"
+        db.init_db()
+
+        src_id = db.insert_source("BBC World", "https://example.com/w.xml", "World")
+        db.insert_article(src_id, "https://example.com/w1", "Global Summit", "Body", "2026-12-18")
+        st_id = db.create_story("Global Summit", "World")
+        db.assign_article_to_story(1, st_id)
+        db.save_story_summary(
+            st_id,
+            json.dumps({"headline": "Global Summit Opens", "tldr": "Leaders met.", "bullets": []}),
+            "Global Summit Opens",
+        )
+
+        fake_client = MagicMock()
+        fake_client.models.generate_content.return_value = SimpleNamespace(text="ok")
+        with patch.object(llm.genai, "Client", return_value=fake_client) as mock_cls:
+            chat.answer_question("What opened?", story_id=st_id)
+            assert mock_cls.call_args_list[0].kwargs["api_key"] == "dedicated-chat-key"
+
+            llm.ask_llm("sys", "summarize article")
+            assert mock_cls.call_args_list[1].kwargs["api_key"] == "primary-summarize-key"
+    finally:
+        db.DB_PATH = orig_db
+        cfg.DB_PATH = orig_db
+        cfg.GEMINI_API_KEY = orig_key
+        cfg.GEMINI_CHAT_API_KEY = orig_chat_key
+        cfg.REDIS_URL = orig_redis
+        cache.reset_cache_state()

@@ -10,7 +10,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Redis](https://img.shields.io/badge/Redis-Cached-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-15%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-16%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from multiple newsrooms, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
@@ -202,6 +202,7 @@ Copy-Item .env.example .env
 
 ```env
 GEMINI_API_KEY=your_key_here
+GEMINI_CHAT_API_KEY=your_chat_backup_key_here
 MODEL_NAME=gemini-3.5-flash-lite
 DB_PATH=data/news.db
 MAX_ARTICLES_PER_RUN=30
@@ -211,7 +212,8 @@ REDIS_TTL_SECONDS=1800
 
 | Variable | Default | Description |
 |---|---|---|
-| `GEMINI_API_KEY` | *(required)* | Google Gemini API key used by `app/llm.py` |
+| `GEMINI_API_KEY` | *(required)* | Primary Google Gemini API key for article & story summarization |
+| `GEMINI_CHAT_API_KEY` | `""` | Optional dedicated Gemini backup key used exclusively by `Ask Wireline` chat (`app/chat.py`) |
 | `MODEL_NAME` | `gemini-3.5-flash-lite` | Gemini model ID passed to `generate_content()` |
 | `DB_PATH` | `data/news.db` | SQLite database file path |
 | `MAX_ARTICLES_PER_RUN` | `30` | Maximum unsummarized articles processed per pipeline run |

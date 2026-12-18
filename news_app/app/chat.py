@@ -1,6 +1,7 @@
 import json
 from typing import Any
 
+import app.config as config
 from app.cluster import keywords, similarity
 from app.db import get_story, get_story_articles, list_stories
 from app.llm import ask_llm
@@ -101,5 +102,6 @@ def answer_question(question: str, story_id: int | None = None) -> dict[str, Any
         + "\n\n---\n\n".join(context_blocks)
         + f"\n\nUser question: {cleaned}"
     )
-    reply = ask_llm(CHAT_SYSTEM_PROMPT, user_prompt)
+    chat_key = config.GEMINI_CHAT_API_KEY or config.GEMINI_API_KEY
+    reply = ask_llm(CHAT_SYSTEM_PROMPT, user_prompt, api_key=chat_key)
     return {"answer": reply.strip(), "sources": refs[:5]}
