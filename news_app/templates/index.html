@@ -13,8 +13,10 @@
 
     <div class="toolbar-actions">
       <form id="search-form" class="search-box" role="search">
-        <input id="search-input" class="search-input" type="search" value="{{ search_query }}" placeholder="Search news or topics..." aria-label="Search briefings and NewsAPI">
-        <button id="search-clear" class="search-clear" type="button" aria-label="Clear search"{% if not search_query %} hidden{% endif %}>&times;</button>
+        <span style="position:relative;display:inline-flex;align-items:center;">
+          <input id="search-input" class="search-input" type="search" value="{{ search_query }}" placeholder="Search news or topics..." aria-label="Search briefings and NewsAPI">
+          <button id="search-clear" class="search-clear" type="button" aria-label="Clear search"{% if not search_query %} hidden{% endif %}>&times;</button>
+        </span>
         <button class="action-btn" type="submit" style="margin-left: 6px;">Search</button>
       </form>
       <button id="sort-btn" class="action-btn{% if active_sort != 'latest' %} action-btn--active{% endif %}" type="button" title="Toggle photos-first vs latest chronological order">

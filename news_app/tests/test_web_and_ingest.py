@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+from unittest.mock import patch
 
 import app.config as cfg
 import app.db as db
@@ -8,11 +9,11 @@ from app.ingest import extract_image_url
 
 
 def test_extract_image_url_priority_and_safety() -> None:
-    """Verify og:image priority, RSS thumbnail fallback, and non-HTTP rejection."""
+    """Verify urlToImage priority, og:image fallback, and non-HTTP rejection."""
     html = '<html><head><meta property="og:image" content="https://example.com/og.jpg"></head></html>'
-    assert extract_image_url(html, {"media_thumbnail": [{"url": "https://example.com/t.jpg"}]}) == "https://example.com/og.jpg"
-    assert extract_image_url("<html></html>", {"media_thumbnail": [{"url": "https://example.com/t.jpg"}]}) == "https://example.com/t.jpg"
-    assert extract_image_url("<html></html>", {"media_thumbnail": [{"url": "javascript:alert(1)"}]}) is None
+    assert extract_image_url(html, {"urlToImage": "https://example.com/api.jpg"}) == "https://example.com/api.jpg"
+    assert extract_image_url(html, {}) == "https://example.com/og.jpg"
+    assert extract_image_url("<html></html>", {"urlToImage": "javascript:alert(1)"}) is None
 
 
 def test_health_and_story_routes(tmp_path: Path) -> None:
@@ -102,6 +103,32 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
         st = client.get("/api/status").get_json()
         assert st["story_count"] == 2
         assert st["article_count"] == 2
+
+        assert client.get("/api/search?q=").status_code == 400
+        orig_newsapi = cfg.NEWSAPI_KEY
+        try:
+            cfg.NEWSAPI_KEY = "test-newsapi-key"
+            with patch.object(
+                web,
+                "search_newsapi",
+                return_value=[
+                    {
+                        "title": "Live Match Result",
+                        "description": "Summary.",
+                        "url": "https://example.com/live",
+                        "source_name": "Live News",
+                        "image_url": "",
+                        "published_at": "2026-12-18",
+                    }
+                ],
+            ):
+                s_resp = client.get("/api/search?q=Briefing")
+                assert s_resp.status_code == 200
+                s_json = s_resp.get_json()
+                assert len(s_json["briefings"]) == 2
+                assert len(s_json["live_articles"]) == 1
+        finally:
+            cfg.NEWSAPI_KEY = orig_newsapi
 
         detail = client.get(f"/story/{st_id}").get_data(as_text=True)
         assert "Where reports differ" in detail
