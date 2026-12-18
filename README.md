@@ -8,8 +8,9 @@
 [![Google Gemini](https://img.shields.io/badge/Google%20Gemini-3.5%20Flash--Lite-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![Flask](https://img.shields.io/badge/Flask-3.1-000000?style=for-the-badge&logo=flask&logoColor=white)](https://flask.palletsprojects.com/)
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
+[![Redis](https://img.shields.io/badge/Redis-Cached-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-11%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-14%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from multiple newsrooms, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
@@ -204,6 +205,8 @@ GEMINI_API_KEY=your_key_here
 MODEL_NAME=gemini-3.5-flash-lite
 DB_PATH=data/news.db
 MAX_ARTICLES_PER_RUN=30
+REDIS_URL=redis://localhost:6379/0
+REDIS_TTL_SECONDS=1800
 ```
 
 | Variable | Default | Description |
@@ -212,6 +215,8 @@ MAX_ARTICLES_PER_RUN=30
 | `MODEL_NAME` | `gemini-3.5-flash-lite` | Gemini model ID passed to `generate_content()` |
 | `DB_PATH` | `data/news.db` | SQLite database file path |
 | `MAX_ARTICLES_PER_RUN` | `30` | Maximum unsummarized articles processed per pipeline run |
+| `REDIS_URL` | `""` | Local or remote Redis connection URL (`redis://` or TLS `rediss://` e.g. Upstash/Redis Cloud) |
+| `REDIS_TTL_SECONDS` | `1800` | Default cache TTL (seconds) for paginated feed & story responses |
 
 > [!IMPORTANT]
 > Never commit `.env` or `data/news.db`—both are excluded by `.gitignore`.
@@ -256,6 +261,7 @@ pytest -v
 - `tests/test_json_parse.py` — validates plain JSON, fenced ```` ```json ```` replies, noisy surrounding prose, and non-JSON fallback (`None`).
 - `tests/test_db.py` — validates source deduplication, article insertion, story lifecycle, and SQLite offset pagination.
 - `tests/test_web_and_ingest.py` — validates image URL extraction/safety, `/health`, `/`, `/api/stories`, `/story/<id>`, and XSS escaping.
+- `tests/test_cache.py` — validates Redis status/versioning, LLM API skip on cache hit, and `/api/stories` + `/story/<id>` Redis serving with zero repeat DB hits.
 - All unit tests run **100% offline** with no network or Gemini API calls.
 
 ---
@@ -282,12 +288,12 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 
 | Route | Type | Description |
 |---|---|---|
-| `GET /` | HTML | Latest edition feed (`1` lead story, `3` supporting rail stories, `8` initial grid stories + infinite scroll). |
+| `GET /` | HTML | Latest edition feed (`1` lead story, `3` supporting rail stories, `4` initial grid stories + infinite scroll). |
 | `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
-| `GET /api/stories?offset=12&limit=12` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`) powering infinite scroll. |
-| `GET /health` | JSON | Lightweight health check returning `{"status": "ok"}`. |
+| `GET /api/stories?offset=8&limit=8` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`, `cache`) powering infinite scroll. |
+| `GET /health` | JSON | Health check returning `{"status": "ok", "redis": "connected|unconfigured|unavailable"}`. |
 
-- **Infinite Scroll Behavior:** `/` renders the first **12** stories (`1` lead + `3` rail + `8` archive cards), then uses `IntersectionObserver` (`300px` root margin) with a manual **Load more briefings** fallback and text-shaped skeleton placeholders.
+- **Infinite Scroll & Remote Redis Caching:** `/` renders the first **8** stories (`1` lead + `3` rail + `4` archive cards), then continuously loads batches of 8 via `IntersectionObserver` (`500px` root margin), viewport auto-fill, and scroll fallback. All feed pages, story briefings, RSS XML (15m TTL), seen URLs (24h TTL), and Gemini responses (7d TTL) are cached in Redis when `REDIS_URL` is configured (`X-Cache: HIT|MISS|BYPASS`), with automatic version bumping (`wireline:feed:version`) and page pre-warming after each pipeline run.
 - **Citation Jumps & `id_map`:** Each story stores an `id_map` (e.g., `{"a1": 14, "a2": 19}`) so `app/web.py` resolves LLM citation IDs into sequential `[1]`, `[2]` superscript anchors pointing to `#source-1`, `#source-2`.
 
 <details>
@@ -353,6 +359,7 @@ NewsLLN/
     ├── .env.example            # Safe environment template
     ├── requirements.txt        # Python dependencies
     ├── app/
+    │   ├── cache.py            # Redis client, versioned keys & TTL helpers
     │   ├── config.py           # Env vars & 8 RSS feed definitions
     │   ├── db.py               # SQLite schema, migrations & queries
     │   ├── ingest.py           # RSS fetch, trafilatura body & image extraction
@@ -367,6 +374,7 @@ NewsLLN/
     │   ├── index.html          # Asymmetric newspaper feed + infinite scroll
     │   └── story.html          # Briefing detail view + citation anchors
     └── tests/
+        ├── test_cache.py           # Redis cache, LLM skip & page hit tests
         ├── test_cluster.py         # Keyword & Jaccard similarity tests
         ├── test_db.py              # SQLite schema, CRUD & pagination tests
         ├── test_json_parse.py      # Fenced/noisy LLM JSON parsing tests

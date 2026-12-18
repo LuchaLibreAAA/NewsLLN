@@ -27,7 +27,9 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
         client = web.app.test_client()
         health = client.get("/health")
         assert health.status_code == 200
-        assert health.get_json() == {"status": "ok"}
+        health_json = health.get_json()
+        assert health_json["status"] == "ok"
+        assert "redis" in health_json
 
         assert "No summarized stories yet" in client.get("/").get_data(as_text=True)
         assert client.get("/story/999").status_code == 404

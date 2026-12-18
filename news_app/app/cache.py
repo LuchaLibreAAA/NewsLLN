@@ -93,16 +93,16 @@ def story_detail_key(version: int, story_id: int) -> str:
 
 
 def get_feed_version() -> int:
-    """Return the current feed cache version integer from Redis (default 1)."""
+    """Return the current feed cache version integer from Redis (default 0)."""
     client = get_redis_client()
     if client is None:
-        return 1
+        return 0
     try:
         raw = client.get(FEED_VERSION_KEY)
-        return int(raw) if raw is not None else 1
+        return int(raw) if raw is not None else 0
     except (RedisError, OSError, ValueError):
         _mark_unavailable()
-        return 1
+        return 0
 
 
 def bump_feed_version() -> int:
