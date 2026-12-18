@@ -1,16 +1,24 @@
+import re
 from typing import Any
 
-import feedparser
 import requests
 import trafilatura
 
-from app.cache import get_cached_text, make_hash_key, set_cached_text
-from app.config import FEEDS
+import app.config as config
+from app.cache import (
+    get_cached_json,
+    get_cached_text,
+    make_hash_key,
+    newsapi_query_key,
+    set_cached_json,
+    set_cached_text,
+)
 from app.db import article_exists, insert_article, insert_source
 
-REQUEST_HEADERS = {"User-Agent": "NewsSummaryBot/0.1"}
-RSS_CACHE_TTL_SECONDS = 900  # 15 minutes
+REQUEST_HEADERS = {"User-Agent": "WirelineNewsBot/0.2"}
+NEWSAPI_CACHE_TTL_SECONDS = 900  # 15 minutes
 SEEN_URL_TTL_SECONDS = 86400  # 24 hours
+_CHARS_SUFFIX_RE = re.compile(r"\s*\[\+\d+\s+chars\]\s*$")
 
 
 def _valid_image_url(url: str | None) -> str | None:
@@ -24,80 +32,140 @@ def _valid_image_url(url: str | None) -> str | None:
 
 
 def extract_image_url(html: str, entry: Any) -> str | None:
-    """Extract the best article image URL from HTML metadata or RSS entry fields."""
-    meta = trafilatura.extract_metadata(html)
-    if meta is not None:
-        img = _valid_image_url(getattr(meta, "image", None))
+    """Extract the best article image URL from NewsAPI payload or HTML metadata."""
+    if isinstance(entry, dict):
+        img = _valid_image_url(entry.get("urlToImage"))
         if img:
             return img
 
-    for key, attr in (
-        ("media_content", "url"),
-        ("media_thumbnail", "url"),
-        ("enclosures", "href"),
-    ):
-        items = entry.get(key)
-        if isinstance(items, list):
-            for item in items:
-                if isinstance(item, dict):
-                    img = _valid_image_url(item.get(attr) or item.get("url"))
-                    if img:
-                        return img
+    if html:
+        meta = trafilatura.extract_metadata(html)
+        if meta is not None:
+            img = _valid_image_url(getattr(meta, "image", None))
+            if img:
+                return img
+
+    if isinstance(entry, dict):
+        for key, attr in (
+            ("media_content", "url"),
+            ("media_thumbnail", "url"),
+            ("enclosures", "href"),
+        ):
+            items = entry.get(key)
+            if isinstance(items, list):
+                for item in items:
+                    if isinstance(item, dict):
+                        img = _valid_image_url(item.get(attr) or item.get("url"))
+                        if img:
+                            return img
     return None
 
 
-def _fetch_feed_xml(feed_url: str) -> str:
-    """Fetch raw RSS XML, serving from Redis cache when available."""
-    cache_key = make_hash_key("rss", feed_url)
-    cached = get_cached_text(cache_key)
-    if cached is not None:
+def fetch_newsapi(endpoint: str, params: dict[str, Any]) -> list[dict[str, Any]]:
+    """Fetch articles from NewsAPI with Redis caching to avoid repeat API calls."""
+    if not config.NEWSAPI_KEY:
+        raise ValueError("NEWSAPI_KEY is not configured in .env")
+
+    cache_key = newsapi_query_key(endpoint, params)
+    cached = get_cached_json(cache_key)
+    if isinstance(cached, list):
         return cached
-    feed_resp = requests.get(feed_url, timeout=10, headers=REQUEST_HEADERS)
-    feed_resp.raise_for_status()
-    set_cached_text(cache_key, feed_resp.text, ttl=RSS_CACHE_TTL_SECONDS)
-    return feed_resp.text
+
+    url = f"{config.NEWSAPI_BASE_URL}/{endpoint.lstrip('/')}"
+    resp = requests.get(
+        url,
+        params=params,
+        headers={
+            "X-Api-Key": config.NEWSAPI_KEY,
+            "User-Agent": REQUEST_HEADERS["User-Agent"],
+        },
+        timeout=10,
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    if payload.get("status") != "ok":
+        raise RuntimeError(payload.get("message") or "NewsAPI request failed")
+
+    articles = [a for a in payload.get("articles", []) if isinstance(a, dict)]
+    set_cached_json(cache_key, articles, ttl=NEWSAPI_CACHE_TTL_SECONDS)
+    return articles
 
 
-def _ingest_entry(source_id: int, entry: Any) -> bool:
-    """Download, extract, and save one feed entry; return True if saved."""
-    link = entry.get("link")
-    title = entry.get("title")
-    if not link or not title:
+def _fallback_snippet(item: dict[str, Any]) -> str:
+    """Build a fallback body from NewsAPI description and content fields."""
+    desc = str(item.get("description") or "").strip()
+    content = _CHARS_SUFFIX_RE.sub("", str(item.get("content") or "").strip())
+    parts = [p for p in (desc, content) if p and p not in desc] if desc else ([content] if content else [])
+    if desc and content and content not in desc:
+        return f"{desc}\n\n{content}".strip()
+    return desc or content
+
+
+def _extract_article_body_and_image(
+    url: str,
+    item: dict[str, Any],
+) -> tuple[str | None, str | None]:
+    """Download article HTML when accessible, falling back to NewsAPI snippet."""
+    html = ""
+    extracted: str | None = None
+    try:
+        response = requests.get(url, timeout=8, headers=REQUEST_HEADERS)
+        response.raise_for_status()
+        html = response.text
+        extracted = trafilatura.extract(html)
+    except Exception:
+        extracted = None
+
+    image_url = extract_image_url(html, item)
+    if extracted and len(extracted) >= 300:
+        return extracted[:3000], image_url
+
+    snippet = _fallback_snippet(item)
+    if len(snippet) >= 100:
+        return snippet[:3000], image_url
+    return None, image_url
+
+
+def _ingest_newsapi_article(item: dict[str, Any], category: str) -> bool:
+    """Validate, extract, and save one NewsAPI article; return True if saved."""
+    url = str(item.get("url") or "").strip()
+    title = str(item.get("title") or "").strip()
+    if not url or not title or title == "[Removed]":
         return False
-    seen_key = make_hash_key("seen_url", link)
-    if get_cached_text(seen_key) is not None or article_exists(link):
+
+    seen_key = make_hash_key("seen_url", url)
+    if get_cached_text(seen_key) is not None or article_exists(url):
         set_cached_text(seen_key, "1", ttl=SEEN_URL_TTL_SECONDS)
         return False
 
-    response = requests.get(link, timeout=10, headers=REQUEST_HEADERS)
-    response.raise_for_status()
-
-    text = trafilatura.extract(response.text)
-    if text is None or len(text) < 300:
+    body, image_url = _extract_article_body_and_image(url, item)
+    if not body:
         return False
 
-    body = text[:3000]
-    published_at = entry.get("published") or entry.get("updated")
-    image_url = extract_image_url(response.text, entry)
-    saved = insert_article(source_id, link, title, body, published_at, image_url)
+    source_info = item.get("source") or {}
+    source_name = str(source_info.get("name") or "NewsAPI").strip() or "NewsAPI"
+    slug = re.sub(r"[^a-z0-9]+", "-", source_name.lower()).strip("-") or "newsapi"
+    source_id = insert_source(source_name, f"newsapi://{slug}", category)
+    published_at = item.get("publishedAt")
+
+    saved = insert_article(source_id, url, title, body, published_at, image_url)
     if saved:
         set_cached_text(seen_key, "1", ttl=SEEN_URL_TTL_SECONDS)
     return saved
 
 
 def ingest_all() -> int:
-    """Fetch articles from all configured RSS feeds and return the count saved."""
+    """Fetch articles from all configured NewsAPI topics and return count saved."""
     saved_count = 0
-    for feed in FEEDS:
+    for topic in config.NEWSAPI_TOPICS:
         try:
-            source_id = insert_source(feed["name"], feed["url"], feed["category"])
-            parsed = feedparser.parse(_fetch_feed_xml(feed["url"]))
-            for entry in parsed.entries[:10]:
+            articles = fetch_newsapi(topic["endpoint"], topic["params"])
+            for item in articles:
                 try:
-                    if _ingest_entry(source_id, entry):
+                    if _ingest_newsapi_article(item, topic["category"]):
                         saved_count += 1
                 except Exception as exc:
-                    print(f"Failed article in {feed['name']}: {exc}")
+                    print(f"Failed article in {topic['name']}: {exc}")
         except Exception as exc:
-            print(f"Failed feed {feed['name']}: {exc}")
+            print(f"Failed NewsAPI topic {topic['name']}: {exc}")
     return saved_count
