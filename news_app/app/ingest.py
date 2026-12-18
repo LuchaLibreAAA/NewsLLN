@@ -4,10 +4,13 @@ import feedparser
 import requests
 import trafilatura
 
+from app.cache import get_cached_text, make_hash_key, set_cached_text
 from app.config import FEEDS
 from app.db import article_exists, insert_article, insert_source
 
 REQUEST_HEADERS = {"User-Agent": "NewsSummaryBot/0.1"}
+RSS_CACHE_TTL_SECONDS = 900  # 15 minutes
+SEEN_URL_TTL_SECONDS = 86400  # 24 hours
 
 
 def _valid_image_url(url: str | None) -> str | None:
@@ -43,13 +46,27 @@ def extract_image_url(html: str, entry: Any) -> str | None:
     return None
 
 
+def _fetch_feed_xml(feed_url: str) -> str:
+    """Fetch raw RSS XML, serving from Redis cache when available."""
+    cache_key = make_hash_key("rss", feed_url)
+    cached = get_cached_text(cache_key)
+    if cached is not None:
+        return cached
+    feed_resp = requests.get(feed_url, timeout=10, headers=REQUEST_HEADERS)
+    feed_resp.raise_for_status()
+    set_cached_text(cache_key, feed_resp.text, ttl=RSS_CACHE_TTL_SECONDS)
+    return feed_resp.text
+
+
 def _ingest_entry(source_id: int, entry: Any) -> bool:
     """Download, extract, and save one feed entry; return True if saved."""
     link = entry.get("link")
     title = entry.get("title")
     if not link or not title:
         return False
-    if article_exists(link):
+    seen_key = make_hash_key("seen_url", link)
+    if get_cached_text(seen_key) is not None or article_exists(link):
+        set_cached_text(seen_key, "1", ttl=SEEN_URL_TTL_SECONDS)
         return False
 
     response = requests.get(link, timeout=10, headers=REQUEST_HEADERS)
@@ -62,7 +79,10 @@ def _ingest_entry(source_id: int, entry: Any) -> bool:
     body = text[:3000]
     published_at = entry.get("published") or entry.get("updated")
     image_url = extract_image_url(response.text, entry)
-    return insert_article(source_id, link, title, body, published_at, image_url)
+    saved = insert_article(source_id, link, title, body, published_at, image_url)
+    if saved:
+        set_cached_text(seen_key, "1", ttl=SEEN_URL_TTL_SECONDS)
+    return saved
 
 
 def ingest_all() -> int:
@@ -71,9 +91,7 @@ def ingest_all() -> int:
     for feed in FEEDS:
         try:
             source_id = insert_source(feed["name"], feed["url"], feed["category"])
-            feed_resp = requests.get(feed["url"], timeout=10, headers=REQUEST_HEADERS)
-            feed_resp.raise_for_status()
-            parsed = feedparser.parse(feed_resp.content)
+            parsed = feedparser.parse(_fetch_feed_xml(feed["url"]))
             for entry in parsed.entries[:10]:
                 try:
                     if _ingest_entry(source_id, entry):
