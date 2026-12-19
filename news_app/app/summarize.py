@@ -66,13 +66,24 @@ def summarize_articles(limit: int | None = None) -> int:
             user_msg = f"Title: {article['title']}\n\nText: {article['body']}"
             reply = ask_llm(ARTICLE_SYSTEM_PROMPT, user_msg)
             parsed = parse_json_reply(reply)
+            if parsed is None:
+                print(f"Warning: invalid summary JSON for article {article['id']}")
+                continue
+            headline = parsed.get("headline")
+            raw_bullets = parsed.get("bullets")
             if (
-                parsed is None
-                or not isinstance(parsed.get("headline"), str)
-                or not isinstance(parsed.get("bullets"), list)
+                not isinstance(headline, str)
+                or not headline.strip()
+                or not isinstance(raw_bullets, list)
             ):
                 print(f"Warning: invalid summary JSON for article {article['id']}")
                 continue
+            bullets = [b.strip() for b in raw_bullets if isinstance(b, str) and b.strip()]
+            if not bullets:
+                print(f"Warning: empty bullets in summary JSON for article {article['id']}")
+                continue
+            parsed["headline"] = headline.strip()
+            parsed["bullets"] = bullets
             save_article_summary(int(article["id"]), json.dumps(parsed))
             count += 1
         except Exception as exc:
@@ -132,15 +143,24 @@ def summarize_stories() -> int:
 
             reply = ask_llm(STORY_SYSTEM_PROMPT, "\n".join(lines))
             parsed = parse_json_reply(reply)
+            if parsed is None:
+                print(f"Warning: invalid story summary JSON for story {story['id']}")
+                continue
+            headline = parsed.get("headline")
+            tldr = parsed.get("tldr")
             if (
-                parsed is None
-                or not isinstance(parsed.get("headline"), str)
-                or not isinstance(parsed.get("tldr"), str)
+                not isinstance(headline, str)
+                or not headline.strip()
+                or not isinstance(tldr, str)
+                or not tldr.strip()
                 or not isinstance(parsed.get("bullets"), list)
+                or not parsed["bullets"]
             ):
                 print(f"Warning: invalid story summary JSON for story {story['id']}")
                 continue
 
+            parsed["headline"] = headline.strip()
+            parsed["tldr"] = tldr.strip()
             parsed.setdefault("disagreements", [])
             parsed["id_map"] = id_map
             save_story_summary(int(story["id"]), json.dumps(parsed), parsed["headline"])
