@@ -7,7 +7,7 @@ import threading
 from typing import Any
 
 from apscheduler.schedulers.background import BackgroundScheduler
-from flask import Flask, Response, abort, jsonify, make_response, render_template, request, url_for
+from flask import Flask, Response, abort, jsonify, make_response, redirect, render_template, request, url_for
 
 import app.config as config
 from app.cache import (
@@ -570,6 +570,20 @@ def fallback_image(category: str) -> Response:
     resp.headers["Content-Type"] = "image/svg+xml; charset=utf-8"
     resp.headers["Cache-Control"] = "public, max-age=86400"
     return resp
+
+
+@app.route("/favicon.ico")
+def favicon() -> Any:
+    """Redirect browser favicon requests to the Wireline logo asset."""
+    return redirect(url_for("static", filename="images/wireline-logo.jpg"), code=302)
+
+
+@app.errorhandler(404)
+def handle_not_found(_err: Any) -> Any:
+    """Render an editorial 404 page for HTML routes or JSON for API routes."""
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Not found"}), 404
+    return render_template("404.html"), 404
 
 
 @app.route("/health")
