@@ -55,7 +55,17 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
         assert "image/svg+xml" in svg_resp.headers["Content-Type"]
         assert "TECH" in svg_resp.get_data(as_text=True)
 
-        assert client.get("/story/999").status_code == 404
+        not_found = client.get("/story/999")
+        assert not_found.status_code == 404
+        assert "We could not find that briefing" in not_found.get_data(as_text=True)
+
+        api_404 = client.get("/api/does-not-exist")
+        assert api_404.status_code == 404
+        assert api_404.get_json() == {"error": "Not found"}
+
+        fav = client.get("/favicon.ico")
+        assert fav.status_code == 302
+        assert "wireline-logo.jpg" in fav.headers["Location"]
 
         src_id = db.insert_source("BBC World", "https://example.com/bbc.xml", "World")
         db.insert_article(src_id, "https://example.com/1", "Title", "Body", "2026-12-17", "https://example.com/p.jpg")
@@ -127,6 +137,17 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
                 s_json = s_resp.get_json()
                 assert len(s_json["briefings"]) == 2
                 assert len(s_json["live_articles"]) == 1
+
+            orig_gemini = cfg.GEMINI_API_KEY
+            orig_running = web._sync_running
+            try:
+                cfg.GEMINI_API_KEY = "test-gemini-key"
+                web._sync_running = True
+                conflict = client.post("/api/search/ingest", json={"query": "tech"})
+                assert conflict.status_code == 409
+            finally:
+                cfg.GEMINI_API_KEY = orig_gemini
+                web._sync_running = orig_running
         finally:
             cfg.NEWSAPI_KEY = orig_newsapi
 

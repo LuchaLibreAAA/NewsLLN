@@ -25,3 +25,14 @@ def test_similarity_similar_vs_unrelated_titles() -> None:
     t3 = keywords("Apple unveils new MacBook Pro laptop with faster chip")
     assert similarity(t1, t2) >= 0.35
     assert similarity(t1, t3) < 0.35
+
+
+def test_keywords_strips_publisher_suffix() -> None:
+    """Verify trailing NewsAPI publisher suffixes are stripped from keywords."""
+    kw_dash = keywords("India coal mine rescue continues - Al Jazeera English")
+    kw_pipe = keywords("India coal mine rescue continues | BBC News")
+    assert kw_dash == kw_pipe
+    assert "jazeera" not in kw_dash
+    assert "english" not in kw_dash
+    assert "india" in kw_dash
+    assert "rescue" in kw_dash

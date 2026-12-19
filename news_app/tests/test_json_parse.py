@@ -1,3 +1,10 @@
+import json
+from pathlib import Path
+from unittest.mock import patch
+
+import app.config as cfg
+import app.db as db
+import app.summarize as summ
 from app.summarize import parse_json_reply
 
 
@@ -24,3 +31,34 @@ def test_parse_json_with_surrounding_text() -> None:
 def test_parse_garbage_returns_none() -> None:
     """Verify non-JSON text returns None."""
     assert parse_json_reply("not json at all") is None
+
+
+def test_summarize_articles_rejects_blank_and_filters_bullets(tmp_path: Path) -> None:
+    """Verify blank headlines or empty bullets are skipped and non-string items stripped."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "summ_guard.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+        src = db.insert_source("Test", "newsapi://test", "World")
+        db.insert_article(src, "https://example.com/1", "A1", "Body", "2026-12-19")
+        db.insert_article(src, "https://example.com/2", "A2", "Body", "2026-12-19")
+
+        replies = iter([
+            json.dumps({"headline": "   ", "bullets": ["Valid."]}),
+            json.dumps({"headline": "  Clean Headline  ", "bullets": ["  Point one. ", "", 42]}),
+        ])
+        with patch.object(summ, "ask_llm", side_effect=lambda *_: next(replies)):
+            count = summ.summarize_articles(limit=5)
+        assert count == 1
+        conn = db.get_conn()
+        rows = conn.execute("SELECT id, summary_json FROM articles ORDER BY id").fetchall()
+        conn.close()
+        assert rows[0]["summary_json"] is None
+        saved = json.loads(rows[1]["summary_json"])
+        assert saved["headline"] == "Clean Headline"
+        assert saved["bullets"] == ["Point one."]
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
