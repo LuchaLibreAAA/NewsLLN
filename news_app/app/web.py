@@ -461,6 +461,7 @@ def api_search() -> Any:
 @app.route("/api/search/ingest", methods=["POST"])
 def api_search_ingest() -> Any:
     """Fetch and summarize up to 5 NewsAPI articles for a searched topic."""
+    global _sync_running
     data = request.get_json(silent=True) or {}
     query = str(data.get("query", "")).strip()
     if not query:
@@ -470,20 +471,30 @@ def api_search_ingest() -> Any:
     if not config.GEMINI_API_KEY or config.GEMINI_API_KEY == "your_key_here":
         return jsonify({"error": "GEMINI_API_KEY is not configured"}), 400
 
-    saved = ingest_search_topic(query, limit=5)
-    summarized_articles = summarize_articles(limit=5)
-    new_stories = cluster_articles()
-    summarized_stories = summarize_stories()
-    bump_feed_version()
-    warm_feed_cache()
-    return jsonify(
-        {
-            "saved": saved,
-            "summarized_articles": summarized_articles,
-            "new_stories": new_stories,
-            "summarized_stories": summarized_stories,
-        }
-    )
+    with _sync_lock:
+        if _sync_running:
+            return jsonify({"error": "A sync is already in progress"}), 409
+        _sync_running = True
+
+    try:
+        saved = ingest_search_topic(query, limit=5)
+        summarized_articles = summarize_articles(limit=5)
+        new_stories = cluster_articles()
+        summarized_stories = summarize_stories()
+        cache_version = bump_feed_version()
+        warm_feed_cache()
+        return jsonify(
+            {
+                "saved": saved,
+                "summarized_articles": summarized_articles,
+                "new_stories": new_stories,
+                "summarized_stories": summarized_stories,
+                "cache_version": cache_version,
+            }
+        )
+    finally:
+        with _sync_lock:
+            _sync_running = False
 
 
 @app.route("/api/status")
