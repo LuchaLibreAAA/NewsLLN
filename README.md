@@ -13,7 +13,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Redis](https://img.shields.io/badge/Redis-Cached-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-19%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-21%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from NewsAPI across global categories, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
@@ -128,10 +128,11 @@ sequenceDiagram
 | 🗄️ **Database** | `sqlite3` | Stores `sources`, `articles`, and `stories` |
 | 📰 **Ingestion** | `requests`, `trafilatura` | NewsAPI v2 fetching, HTML text extraction, and image discovery |
 | ✨ **LLM SDK** | `google-genai` (`gemini-3.5-flash-lite`) | Structured JSON summaries with retry backoff |
-| 🌐 **Web UI** | `Flask`, `Jinja2` | Server-rendered newspaper templates + JSON feed API |
+| 🌐 **Web UI** | `Flask`, `Jinja2`, `gunicorn` | Server-rendered newspaper templates, JSON APIs & production WSGI server |
+| ⚡ **Cache** | `redis` | Optional remote/local Redis caching for feeds, stories, NewsAPI & LLM calls |
 | ⏱️ **Jobs** | `APScheduler` | 30-minute background ingestion/summarization loop |
 | ⚙️ **Config** | `python-dotenv` | `.env` secret & runtime configuration loading |
-| 🧪 **Testing** | `pytest` | Offline unit tests for clustering & JSON parsing |
+| 🧪 **Testing** | `pytest` | 21 offline unit & route tests covering clustering, DB, Redis, NewsAPI, chat & Flask |
 
 ---
 
