@@ -310,8 +310,13 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 | `GET /story/<id>` | HTML | Full story briefing: hero image, TL;DR, cited takeaways (`[1]` `[2]`), **Where reports differ**, and numbered source links. Returns `404` if missing. |
 | `GET /api/stories?offset=8&limit=8` | JSON | Paginated story cards (`stories`, `has_more`, `next_offset`, `cache`) powering infinite scroll. |
 | `GET /api/search?q=ai` | JSON | Searches local briefings plus live NewsAPI `/v2/everything` articles (Redis-cached). |
-| `POST /api/search/ingest` | JSON | Ingests and summarizes up to 5 NewsAPI articles matching a search query. |
+| `POST /api/search/ingest` | JSON | Ingests and summarizes up to 5 NewsAPI articles for a query; guarded by a sync lock (`409` if busy) and returns `cache_version`. |
+| `GET /api/status` | JSON | Returns `story_count`, `article_count`, `syncing`, and Redis connectivity status. |
+| `POST /api/sync` | JSON | Triggers a non-blocking background pipeline sync (`202` started, `200` already syncing). |
 | `POST /api/chat` | JSON | Grounded **Ask Wireline** chatbot Q&A across briefings or scoped to a single `story_id`. |
+| `GET /fallback-image/<category>.svg` | SVG | Generates uniform category fallback artwork when external photos are unavailable. |
+| `GET /favicon.ico` | 302 | Redirects browser favicon requests to `static/images/wireline-logo.jpg`. |
+| `404 Handler` | HTML/JSON | Renders `templates/404.html` for missing pages or JSON `{"error": "Not found"}` for `/api/*`. |
 | `GET /health` | JSON | Health check returning `{"status": "ok", "redis": "connected|unconfigured|unavailable"}`. |
 
 - **Infinite Scroll & Remote Redis Caching:** `/` renders the first **8** stories (`1` lead + `3` rail + `4` archive cards), then continuously loads batches of 8 via `IntersectionObserver` (`500px` root margin), viewport auto-fill, and scroll fallback. All feed pages, story briefings, NewsAPI queries (15m TTL), seen URLs (24h TTL), and Gemini responses (7d TTL) are cached in Redis when `REDIS_URL` is configured (`X-Cache: HIT|MISS|BYPASS`), with automatic version bumping (`wireline:feed:version`) and page pre-warming after each pipeline run.
@@ -335,7 +340,7 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 }
 ```
 
-**Infinite Scroll API Response (`GET /api/stories?offset=12&limit=12`)**
+**Infinite Scroll API Response (`GET /api/stories?offset=8&limit=8`)**
 ```json
 {
   "stories": [
@@ -351,7 +356,8 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
     }
   ],
   "has_more": true,
-  "next_offset": 24
+  "next_offset": 16,
+  "cache": "HIT"
 }
 ```
 
