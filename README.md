@@ -193,9 +193,9 @@ python -m venv venv
 pip install -r requirements.txt
 ```
 
-### 2. Configure Your Gemini Key
+### 2. Configure Your API Keys
 
-Copy `.env.example` to `.env` and fill in your key:
+Copy `.env.example` to `.env` and fill in your keys:
 
 ```powershell
 Copy-Item .env.example .env
@@ -215,6 +215,7 @@ REDIS_TTL_SECONDS=1800
 | Variable | Default | Description |
 |---|---|---|
 | `NEWSAPI_KEY` | *(required)* | NewsAPI v2 key used by `app/ingest.py` (`top-headlines` & `everything`) |
+| `NEWSAPI_BASE_URL` | `https://newsapi.org/v2` | Base URL for NewsAPI v2 requests |
 | `GEMINI_API_KEY` | *(required)* | Primary Google Gemini API key for article & story summarization |
 | `GEMINI_CHAT_API_KEY` | `""` | Optional dedicated Gemini backup key used exclusively by `Ask Wireline` chat (`app/chat.py`) |
 | `MODEL_NAME` | `gemini-3.5-flash-lite` | Gemini model ID passed to `generate_content()` |
@@ -285,7 +286,7 @@ This repository includes [render.yaml](render.yaml) to provision both:
 - **`wireline-news`** — Python Web Service (`gunicorn app.web:app`, `/health` check, background sync enabled via `ENABLE_BACKGROUND_SYNC=true`)
 - **`wireline-redis`** — Managed Redis-compatible Key Value cache (`REDIS_URL` wired automatically)
 
-When prompted on Render, enter your `GEMINI_API_KEY` and deploy.
+When prompted on Render, enter your `NEWSAPI_KEY`, `GEMINI_API_KEY`, and optional `GEMINI_CHAT_API_KEY` (dedicated chat backup key), then deploy.
 
 ---
 
