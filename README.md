@@ -143,7 +143,7 @@ sequenceDiagram
 
 | Table | Key Columns | Purpose |
 |---|---|---|
-| **`sources`** | `id`, `name`, `feed_url` (unique), `category` | Configured RSS publishers and feed categories |
+| **`sources`** | `id`, `name`, `feed_url` (unique), `category` | Configured NewsAPI publishers/topic keys and category labels |
 | **`articles`** | `id`, `source_id`, `url` (unique), `title`, `body`, `published_at`, `image_url`, `summary_json`, `story_id`, `created_at` | Extracted article text, photo URL, per-article summary, and story assignment |
 | **`stories`** | `id`, `title`, `category`, `summary_json`, `article_count`, `first_seen`, `last_updated`, `summarized_count` | Clustered events; re-summarizes only when `article_count > summarized_count` |
 
