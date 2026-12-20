@@ -436,8 +436,11 @@ NewsLLN/
 <details>
 <summary><b>Common Setup & Runtime Issues</b></summary>
 
-- **Home page shows `"No summarized stories yet"`:** Run `python -m app.pipeline` first after adding `GEMINI_API_KEY` to `news_app/.env` (`list_stories()` only shows stories that have a generated `summary_json`).
+- **Home page shows `"No summarized stories yet"`:** Run `python -m app.pipeline` first after adding `NEWSAPI_KEY` and `GEMINI_API_KEY` to `news_app/.env` (`list_stories()` only shows stories that have a generated `summary_json`).
 - **Gemini `404 NOT_FOUND` on older model IDs:** Keep `MODEL_NAME=gemini-3.5-flash-lite` in `.env` (some older models are unavailable to new API keys).
+- **`X-Cache: BYPASS` on API responses:** `REDIS_URL` is optional—when blank or unreachable, Wireline falls back to SQLite gracefully with short timeouts and backoff.
+- **`POST /api/search/ingest` returns `409 Conflict`:** Another pipeline sync or topic ingest is currently running; wait for `/api/status` to report `"syncing": false` and retry.
+- **Short or partial NewsAPI bodies:** NewsAPI's free tier truncates `content`; Wireline extracts full HTML with `trafilatura` first and falls back to `description + content` when scraping is blocked.
 - **PowerShell `Activate.ps1` blocked:** Run directly with `.\venv\Scripts\python.exe -m app.pipeline` and `.\venv\Scripts\python.exe -m app.web` without needing script activation.
 - **Only 30 articles summarized per run:** Increase `MAX_ARTICLES_PER_RUN` in `.env` or run `python -m app.pipeline` multiple times; existing summaries are preserved.
 
@@ -447,9 +450,10 @@ NewsLLN/
 
 ## 🗺️ Roadmap
 
-- [x] **MVP:** Multi-source RSS ingestion, SQLite persistence, Gemini summarization, Jaccard story clustering, newspaper UI, infinite scroll, and 30m scheduler
-- [ ] **V1:** Semantic embeddings clustering (`pgvector` / `sentence-transformers`), category filtering, search, user bookmarks, and LLM faithfulness verification pass
-- [ ] **V2:** Bias & perspective comparison, interactive Q&A over stories, multilingual summaries, and audio briefings
+- [x] **MVP:** NewsAPI v2 ingestion, SQLite persistence, Gemini summarization, Jaccard story clustering (with publisher-suffix stripping), editorial UI, dark mode, photos-first sorting, fallback artwork, infinite scroll, and 30m scheduler
+- [x] **V1 (Shipped):** Redis caching, category filtering, live NewsAPI search + on-demand ingest, and grounded **Ask Wireline** chatbot (dedicated `GEMINI_CHAT_API_KEY`)
+- [ ] **V1.5:** Semantic embeddings clustering (`pgvector` / `sentence-transformers`) and automated LLM faithfulness verification pass
+- [ ] **V2:** Deeper bias & perspective comparison, multilingual summaries, and audio briefings
 
 ---
 
