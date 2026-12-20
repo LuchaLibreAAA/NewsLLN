@@ -398,8 +398,12 @@ NewsLLN/
     │   ├── summarize.py        # Per-article & story synthesis + JSON parser
     │   ├── pipeline.py         # Single-run orchestrator
     │   ├── scheduler.py        # 30-minute APScheduler daemon
-    │   └── web.py              # Flask routes, /api/stories & template helpers
+    │   └── web.py              # Flask routes, search, chat, favicon/404 & Redis API
+    ├── static/
+    │   └── images/
+    │       └── wireline-logo.jpg # Brand logo & favicon asset
     ├── templates/
+    │   ├── 404.html            # Editorial 404 not-found page
     │   ├── about.html          # Creator & GitHub links page
     │   ├── base.html           # Masthead, design tokens & CSS grid
     │   ├── index.html          # Asymmetric newspaper feed + infinite scroll
