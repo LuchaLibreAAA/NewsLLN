@@ -295,7 +295,7 @@ When prompted on Render, enter your `NEWSAPI_KEY`, `GEMINI_API_KEY`, and optiona
 
 Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) without heavy embedding dependencies:
 
-1. **Tokenization (`keywords`):** Lowercases titles, strips punctuation, drops common stop words (`the`, `and`, `for`, `with`, etc.), and discards words shorter than **4 characters**.
+1. **Tokenization (`keywords`):** Strips trailing publisher suffixes (`- Outlet`, `– Outlet`, `— Outlet`, `| Outlet`), lowercases titles, strips punctuation, drops common stop words (`the`, `and`, `for`, `with`, etc.), and discards words shorter than **4 characters**.
 2. **Comparison (`similarity`):** Computes Jaccard similarity (`|A ∩ B| / |A ∪ B|`) against story-assigned articles from the last **48 hours**.
 3. **Assignment (`cluster_articles`):** Attaches an article to the best-matching story if similarity is **`>= 0.35`**; otherwise creates a new story and updates `article_count` and `last_updated`.
 
@@ -362,6 +362,7 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 
 - **Article Pass:** Instructs Gemini to use *only* the supplied title and body, returning `{"headline": "...", "bullets": ["...", "...", "..."]}`.
 - **Story Pass:** Single-article stories copy their article summary with zero extra LLM calls; stories with 2+ articles pass labeled `[a1]`, `[a2]` summaries to synthesize `headline`, `tldr`, cited `bullets`, and `disagreements`, saving `id_map` for clickable source links.
+- **Validation Guards:** Rejects `None` parses, blank/whitespace-only `headline` or `tldr` fields, filters article `bullets` to non-empty strings, and skips stories/articles left with empty `bullets`.
 - **3-Stage Parser (`parse_json_reply`):** Tries `json.loads()`, strips ```` ```json ```` markdown fences if present, and falls back to extracting the outermost `{ ... }` JSON object.
 
 </details>
