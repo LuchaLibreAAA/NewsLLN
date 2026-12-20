@@ -263,13 +263,14 @@ python -m app.scheduler
 pytest -v
 ```
 
-- `tests/test_cluster.py` — validates keyword extraction, empty/identical/disjoint Jaccard edge cases, and `>= 0.35` vs `< 0.35` title clustering thresholds.
-- `tests/test_json_parse.py` — validates plain JSON, fenced ```` ```json ```` replies, noisy surrounding prose, and non-JSON fallback (`None`).
-- `tests/test_db.py` — validates source deduplication, article insertion, story lifecycle, and SQLite offset pagination.
+- `tests/test_cluster.py` — validates trailing publisher-suffix stripping, keyword extraction, empty/identical/disjoint Jaccard edge cases, and `>= 0.35` vs `< 0.35` title clustering thresholds.
+- `tests/test_json_parse.py` — validates plain JSON, fenced ```` ```json ```` replies, noisy surrounding prose, non-JSON fallback (`None`), and blank-headline / non-string-bullet guards in `summarize_articles()`.
+- `tests/test_db.py` — validates source deduplication, article insertion, story lifecycle, SQLite offset pagination, and image-first sorting.
 - `tests/test_ingest_newsapi.py` — validates NewsAPI `top-headlines` & `everything` ingestion, snippet fallback, and Redis response caching.
-- `tests/test_web_and_ingest.py` — validates image URL extraction/safety, `/health`, `/`, `/api/stories`, `/api/search`, `/story/<id>`, and XSS escaping.
+- `tests/test_web_and_ingest.py` — validates image URL extraction/safety, `/health`, `/`, `/api/stories`, `/api/search`, `/api/search/ingest` sync lock, `/favicon.ico`, editorial `404` responses, `/story/<id>`, and XSS escaping.
 - `tests/test_cache.py` — validates Redis status/versioning, LLM API skip on cache hit, and `/api/stories` + `/story/<id>` Redis serving with zero repeat DB hits.
-- All unit tests run **100% offline** with no network or Gemini API calls.
+- `tests/test_chat.py` — validates `/api/chat` story grounding and strict isolation of `GEMINI_CHAT_API_KEY`.
+- All **21** unit and route tests run **100% offline** with no network or Gemini API calls.
 
 ---
 
