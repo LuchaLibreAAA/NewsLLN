@@ -54,7 +54,12 @@ def _select_relevant_stories(question: str, limit: int = 8) -> list[Any]:
     scored: list[tuple[float, int, Any]] = []
     q_lower = question.lower()
     for idx, row in enumerate(candidates):
-        summary = json.loads(row["summary_json"])
+        try:
+            summary = json.loads(row["summary_json"])
+        except (TypeError, json.JSONDecodeError):
+            continue
+        if not isinstance(summary, dict):
+            continue
         text = f"{summary.get('headline', '')} {summary.get('tldr', '')} {row['category'] or ''}"
         score = similarity(q_kw, keywords(text))
         if any(tok in text.lower() for tok in q_kw) or (row["category"] and row["category"].lower() in q_lower):
