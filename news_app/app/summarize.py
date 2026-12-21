@@ -91,6 +91,27 @@ def summarize_articles(limit: int | None = None) -> int:
     return count
 
 
+def _sanitize_story_bullets(raw_bullets: Any, valid_ids: set[str]) -> list[dict[str, Any]]:
+    """Keep only bullet dicts with non-empty text and filter sources to valid IDs."""
+    if not isinstance(raw_bullets, list):
+        return []
+    cleaned: list[dict[str, Any]] = []
+    for item in raw_bullets:
+        if not isinstance(item, dict):
+            continue
+        text = item.get("text")
+        if not isinstance(text, str) or not text.strip():
+            continue
+        raw_sources = item.get("sources")
+        sources = (
+            [s for s in raw_sources if isinstance(s, str) and s in valid_ids]
+            if isinstance(raw_sources, list)
+            else []
+        )
+        cleaned.append({"text": text.strip(), "sources": sources})
+    return cleaned
+
+
 def _summarize_single_article_story(story: Any, article: Any) -> bool:
     """Build and save a story summary directly from a single summarized article."""
     if not article["summary_json"]:
@@ -148,20 +169,27 @@ def summarize_stories() -> int:
                 continue
             headline = parsed.get("headline")
             tldr = parsed.get("tldr")
+            bullets = _sanitize_story_bullets(parsed.get("bullets"), set(id_map.keys()))
             if (
                 not isinstance(headline, str)
                 or not headline.strip()
                 or not isinstance(tldr, str)
                 or not tldr.strip()
-                or not isinstance(parsed.get("bullets"), list)
-                or not parsed["bullets"]
+                or not bullets
             ):
                 print(f"Warning: invalid story summary JSON for story {story['id']}")
                 continue
 
+            raw_disagreements = parsed.get("disagreements")
+            disagreements = (
+                [d.strip() for d in raw_disagreements if isinstance(d, str) and d.strip()]
+                if isinstance(raw_disagreements, list)
+                else []
+            )
             parsed["headline"] = headline.strip()
             parsed["tldr"] = tldr.strip()
-            parsed.setdefault("disagreements", [])
+            parsed["bullets"] = bullets
+            parsed["disagreements"] = disagreements
             parsed["id_map"] = id_map
             save_story_summary(int(story["id"]), json.dumps(parsed), parsed["headline"])
             count += 1
