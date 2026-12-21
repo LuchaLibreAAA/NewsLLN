@@ -32,13 +32,14 @@ def ask_llm(system: str, user: str, api_key: str | None = None) -> str:
                     max_output_tokens=800,
                 ),
             )
-            if not response.text:
+            text = (response.text or "").strip()
+            if not text:
                 raise ValueError("Empty response text from Gemini")
-            set_cached_text(cache_key, response.text, ttl=LLM_CACHE_TTL_SECONDS)
-            return response.text
+            set_cached_text(cache_key, text, ttl=LLM_CACHE_TTL_SECONDS)
+            return text
         except Exception as exc:
             last_error = exc
             if attempt < 2:
-                time.sleep(2)
+                time.sleep(2 ** attempt)
     assert last_error is not None
     raise last_error
