@@ -110,8 +110,10 @@ def _extract_article_body_and_image(
     try:
         response = requests.get(url, timeout=8, headers=REQUEST_HEADERS)
         response.raise_for_status()
-        html = response.text
-        extracted = trafilatura.extract(html)
+        content_type = str(response.headers.get("Content-Type") or "").lower()
+        if not content_type or "html" in content_type or "xml" in content_type:
+            html = response.text
+            extracted = trafilatura.extract(html)
     except Exception:
         extracted = None
 
