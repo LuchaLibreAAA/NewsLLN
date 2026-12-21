@@ -91,12 +91,14 @@ def feed_page_key(
     sort_mode: str = "photos",
 ) -> str:
     """Return the versioned Redis key for a paginated feed response."""
+    safe_limit = max(0, int(limit))
+    safe_offset = max(0, int(offset))
     if not category and not query and sort_mode == "photos":
-        return f"wireline:feed:v{version}:p:{limit}:{offset}"
+        return f"wireline:feed:v{version}:p:{safe_limit}:{safe_offset}"
     digest = hashlib.sha256(
         f"{category.lower()}\x1f{query.lower()}\x1f{sort_mode}".encode("utf-8")
     ).hexdigest()[:16]
-    return f"wireline:feed:v{version}:f:{digest}:p:{limit}:{offset}"
+    return f"wireline:feed:v{version}:f:{digest}:p:{safe_limit}:{safe_offset}"
 
 
 def feed_count_key(version: int, category: str = "", query: str = "") -> str:
@@ -133,7 +135,7 @@ def get_feed_version() -> int:
         return 0
     try:
         raw = client.get(FEED_VERSION_KEY)
-        return int(raw) if raw is not None else 0
+        return max(0, int(raw)) if raw is not None else 0
     except (RedisError, OSError, ValueError):
         _mark_unavailable()
         return 0
