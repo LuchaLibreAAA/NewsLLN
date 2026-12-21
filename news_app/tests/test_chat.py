@@ -109,3 +109,34 @@ def test_chat_uses_dedicated_backup_key_only(tmp_path: Path) -> None:
         cfg.GEMINI_CHAT_API_KEY = orig_chat_key
         cfg.REDIS_URL = orig_redis
         cache.reset_cache_state()
+
+
+def test_chat_skips_malformed_story_json(tmp_path: Path) -> None:
+    """Verify _select_relevant_stories ignores malformed summary_json rows."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "chat_bad_json.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+
+        sid = db.insert_source("Wire", "newsapi://wire", "Tech")
+        db.insert_article(sid, "https://example.com/1", "Bad", "Body", "2026-12-21")
+        st_bad = db.create_story("Bad", "Tech")
+        db.assign_article_to_story(1, st_bad)
+        db.save_story_summary(st_bad, "{broken-json", "Bad")
+
+        db.insert_article(sid, "https://example.com/2", "Good", "Body", "2026-12-21")
+        st_good = db.create_story("Good", "Tech")
+        db.assign_article_to_story(2, st_good)
+        db.save_story_summary(
+            st_good,
+            json.dumps({"headline": "Quantum chips advance", "tldr": "New milestone.", "bullets": []}),
+            "Quantum chips advance",
+        )
+
+        selected = chat._select_relevant_stories("quantum chips")
+        assert [int(r["id"]) for r in selected] == [st_good]
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig

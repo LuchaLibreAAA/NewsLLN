@@ -62,3 +62,43 @@ def test_summarize_articles_rejects_blank_and_filters_bullets(tmp_path: Path) ->
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_summarize_stories_sanitizes_bullets_and_sources(tmp_path: Path) -> None:
+    """Verify multi-source synthesis strips blank/invalid bullets, bad IDs, and blank disagreements."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "story_sanitize.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+        src = db.insert_source("Wire", "newsapi://wire", "World")
+        db.insert_article(src, "https://example.com/s1", "S1", "Body", "2026-12-21")
+        db.insert_article(src, "https://example.com/s2", "S2", "Body", "2026-12-21")
+        db.save_article_summary(1, json.dumps({"headline": "H1", "bullets": ["B1"]}))
+        db.save_article_summary(2, json.dumps({"headline": "H2", "bullets": ["B2"]}))
+        st_id = db.create_story("S1", "World")
+        db.assign_article_to_story(1, st_id)
+        db.assign_article_to_story(2, st_id)
+
+        reply = json.dumps({
+            "headline": "  Merged Headline  ",
+            "tldr": "  Merged summary. ",
+            "bullets": [
+                "not-a-dict",
+                {"text": "   ", "sources": ["a1"]},
+                {"text": "  Kept point. ", "sources": ["a1", "a99", 5]},
+            ],
+            "disagreements": ["", "  Tone differed. ", 123],
+        })
+        with patch.object(summ, "ask_llm", return_value=reply):
+            assert summ.summarize_stories() == 1
+
+        saved = json.loads(db.get_story(st_id)["summary_json"])
+        assert saved["headline"] == "Merged Headline"
+        assert saved["tldr"] == "Merged summary."
+        assert saved["bullets"] == [{"text": "Kept point.", "sources": ["a1"]}]
+        assert saved["disagreements"] == ["Tone differed."]
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig

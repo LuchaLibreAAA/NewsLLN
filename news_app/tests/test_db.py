@@ -101,3 +101,24 @@ def test_list_stories_prioritizes_images_first(tmp_path: Path) -> None:
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_story_image_subquery_ignores_non_http_urls(tmp_path: Path) -> None:
+    """Verify invalid image strings on earlier articles do not mask later http(s) photos."""
+    orig = db.DB_PATH
+    try:
+        _use_temp_db(tmp_path)
+        sid = db.insert_source("Wire", "newsapi://wire", "World")
+        db.insert_article(sid, "https://example.com/a1", "First", "Body", "2026-12-21", "javascript:alert(1)")
+        db.insert_article(sid, "https://example.com/a2", "Second", "Body", "2026-12-21", "https://example.com/ok.jpg")
+        st_id = db.create_story("First", "World")
+        db.assign_article_to_story(1, st_id)
+        db.assign_article_to_story(2, st_id)
+        db.save_story_summary(st_id, json.dumps({"headline": "H", "tldr": "T", "bullets": []}), "H")
+
+        listed = db.list_stories(5)
+        assert listed[0]["image_url"] == "https://example.com/ok.jpg"
+        assert db.get_story(st_id)["image_url"] == "https://example.com/ok.jpg"
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig

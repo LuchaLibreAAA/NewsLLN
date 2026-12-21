@@ -57,6 +57,9 @@ def test_cache_status_and_version_bump() -> None:
             v2 = cache.bump_feed_version()
             assert v2 == v1 + 1
             assert cache.feed_page_key(v1, 8, 0) != cache.feed_page_key(v2, 8, 0)
+            assert cache.feed_page_key(v1, -5, -10) == cache.feed_page_key(v1, 0, 0)
+            fake.store[cache.FEED_VERSION_KEY] = "-3"
+            assert cache.get_feed_version() == 0
     finally:
         config.REDIS_URL = orig_url
         cache.reset_cache_state()

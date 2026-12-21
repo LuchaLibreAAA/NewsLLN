@@ -129,3 +129,26 @@ def test_search_newsapi_normalizes_articles() -> None:
         cfg.NEWSAPI_KEY = orig_key
         cfg.REDIS_URL = orig_redis
         cache.reset_cache_state()
+
+
+def test_extract_skips_non_html_content_type() -> None:
+    """Verify binary/PDF Content-Type skips trafilatura and falls back to snippet."""
+    fake_resp = MagicMock()
+    fake_resp.headers = {"Content-Type": "application/pdf"}
+    fake_resp.text = "%PDF-1.7 binary"
+    fake_resp.raise_for_status.return_value = None
+
+    item = {
+        "description": "Report outlines renewable targets across regions with detailed investment projections.",
+        "content": "Total clean power capacity doubled over the past three years. [+500 chars]",
+        "urlToImage": "https://example.com/report.jpg",
+    }
+    with (
+        patch.object(ingest.requests, "get", return_value=fake_resp),
+        patch.object(ingest.trafilatura, "extract") as mock_extract,
+    ):
+        body, img = ingest._extract_article_body_and_image("https://example.com/report.pdf", item)
+        mock_extract.assert_not_called()
+        assert body is not None
+        assert "renewable targets" in body
+        assert img == "https://example.com/report.jpg"
