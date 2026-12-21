@@ -343,6 +343,16 @@ def count_summarized_stories(category: str = "", query: str = "") -> int:
         conn.close()
 
 
+_STORY_IMAGE_SUBQUERY = """(
+    SELECT a.image_url
+    FROM articles a
+    WHERE a.story_id = stories.id
+      AND (a.image_url LIKE 'https://%' OR a.image_url LIKE 'http://%')
+    ORDER BY a.id ASC
+    LIMIT 1
+)"""
+
+
 def list_stories(
     limit: int,
     offset: int = 0,
@@ -369,15 +379,7 @@ def list_stories(
         return conn.execute(
             f"""
             SELECT stories.*,
-                   (
-                     SELECT a.image_url
-                     FROM articles a
-                     WHERE a.story_id = stories.id
-                       AND a.image_url IS NOT NULL
-                       AND a.image_url != ''
-                     ORDER BY a.id ASC
-                     LIMIT 1
-                   ) AS image_url
+                   {_STORY_IMAGE_SUBQUERY} AS image_url
             FROM stories
             WHERE {where_sql}
             ORDER BY {order_sql}
@@ -394,17 +396,9 @@ def get_story(story_id: int) -> sqlite3.Row | None:
     conn = get_conn()
     try:
         return conn.execute(
-            """
+            f"""
             SELECT stories.*,
-                   (
-                     SELECT a.image_url
-                     FROM articles a
-                     WHERE a.story_id = stories.id
-                       AND a.image_url IS NOT NULL
-                       AND a.image_url != ''
-                     ORDER BY a.id ASC
-                     LIMIT 1
-                   ) AS image_url
+                   {_STORY_IMAGE_SUBQUERY} AS image_url
             FROM stories
             WHERE id = ?
             """,
