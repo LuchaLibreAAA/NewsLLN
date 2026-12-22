@@ -599,6 +599,14 @@ def handle_not_found(_err: Any) -> Any:
     return render_template("404.html"), 404
 
 
+@app.errorhandler(500)
+def handle_server_error(_err: Any) -> Any:
+    """Return a JSON 500 response for API routes or a concise message for HTML."""
+    if request.path.startswith("/api/"):
+        return jsonify({"error": "Internal server error"}), 500
+    return "Internal server error", 500
+
+
 @app.route("/health")
 def health() -> Any:
     """Return service health status JSON including Redis connectivity."""
