@@ -13,7 +13,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Redis](https://img.shields.io/badge/Redis-Cached-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-21%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-26%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from NewsAPI across global categories, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
@@ -132,7 +132,7 @@ sequenceDiagram
 | ⚡ **Cache** | `redis` | Optional remote/local Redis caching for feeds, stories, NewsAPI & LLM calls |
 | ⏱️ **Jobs** | `APScheduler` | 30-minute background ingestion/summarization loop |
 | ⚙️ **Config** | `python-dotenv` | `.env` secret & runtime configuration loading |
-| 🧪 **Testing** | `pytest` | 21 offline unit & route tests covering clustering, DB, Redis, NewsAPI, chat & Flask |
+| 🧪 **Testing** | `pytest` | 26 offline unit & route tests covering clustering, DB, Redis, NewsAPI, chat & Flask |
 
 ---
 
@@ -270,7 +270,7 @@ pytest -v
 - `tests/test_web_and_ingest.py` — validates image URL extraction/safety, `/health`, `/`, `/api/stories`, `/api/search`, `/api/search/ingest` sync lock, `/favicon.ico`, editorial `404` responses, `/story/<id>`, and XSS escaping.
 - `tests/test_cache.py` — validates Redis status/versioning, LLM API skip on cache hit, and `/api/stories` + `/story/<id>` Redis serving with zero repeat DB hits.
 - `tests/test_chat.py` — validates `/api/chat` story grounding and strict isolation of `GEMINI_CHAT_API_KEY`.
-- All **21** unit and route tests run **100% offline** with no network or Gemini API calls.
+- All **26** unit and route tests run **100% offline** with no network or Gemini API calls.
 
 ---
 
@@ -316,7 +316,7 @@ Wireline groups related reporting in plain Python (`news_app/app/cluster.py`) wi
 | `POST /api/chat` | JSON | Grounded **Ask Wireline** chatbot Q&A across briefings or scoped to a single `story_id`. |
 | `GET /fallback-image/<category>.svg` | SVG | Generates uniform category fallback artwork when external photos are unavailable. |
 | `GET /favicon.ico` | 302 | Redirects browser favicon requests to `static/images/wireline-logo.jpg`. |
-| `404 Handler` | HTML/JSON | Renders `templates/404.html` for missing pages or JSON `{"error": "Not found"}` for `/api/*`. |
+| `404 / 500 Handlers` | HTML/JSON | Renders `templates/404.html` for missing pages, JSON errors for `/api/*`, and sets `X-Content-Type-Options: nosniff`. |
 | `GET /health` | JSON | Health check returning `{"status": "ok", "redis": "connected|unconfigured|unavailable"}`. |
 
 - **Infinite Scroll & Remote Redis Caching:** `/` renders the first **8** stories (`1` lead + `3` rail + `4` archive cards), then continuously loads batches of 8 via `IntersectionObserver` (`500px` root margin), viewport auto-fill, and scroll fallback. All feed pages, story briefings, NewsAPI queries (15m TTL), seen URLs (24h TTL), and Gemini responses (7d TTL) are cached in Redis when `REDIS_URL` is configured (`X-Cache: HIT|MISS|BYPASS`), with automatic version bumping (`wireline:feed:version`) and page pre-warming after each pipeline run.
