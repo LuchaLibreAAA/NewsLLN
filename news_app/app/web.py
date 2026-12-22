@@ -78,9 +78,11 @@ def inject_edition_date() -> dict[str, str]:
 
 
 def _safe_image_url(url: str | None) -> str:
-    """Return an http/https image URL or an empty string."""
-    if url and isinstance(url, str) and url.startswith(("https://", "http://")):
-        return url
+    """Return a trimmed http/https image URL or an empty string."""
+    if url and isinstance(url, str):
+        cleaned = url.strip()
+        if cleaned.startswith(("https://", "http://")):
+            return cleaned
     return ""
 
 
@@ -122,8 +124,12 @@ def _build_source_index(
 
     aid_to_num: dict[str, int] = {}
     for aid, art_id in id_map.items():
-        if int(art_id) in article_id_to_num:
-            aid_to_num[aid] = article_id_to_num[int(art_id)]
+        try:
+            art_id_int = int(art_id)
+        except (TypeError, ValueError):
+            continue
+        if art_id_int in article_id_to_num:
+            aid_to_num[aid] = article_id_to_num[art_id_int]
     return sources, aid_to_num
 
 
