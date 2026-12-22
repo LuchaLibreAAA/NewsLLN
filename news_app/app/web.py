@@ -64,6 +64,13 @@ def ensure_db_initialized() -> None:
         _initialized_db_path = current_path
 
 
+@app.after_request
+def add_security_headers(response: Response) -> Response:
+    """Attach basic MIME-sniffing protection header to all responses."""
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    return response
+
+
 @app.context_processor
 def inject_edition_date() -> dict[str, str]:
     """Provide the current edition date string to all templates."""
