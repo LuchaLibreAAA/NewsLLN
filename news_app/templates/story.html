@@ -12,9 +12,9 @@
         <span>Back to stories</span>
       </a>
 
-      <div class="view-toggle">
-        <button id="mode-full" type="button" class="action-btn action-btn--active">Full briefing</button>
-        <button id="mode-tldr" type="button" class="action-btn">TL;DR only</button>
+      <div class="view-toggle" role="group" aria-label="Briefing detail mode">
+        <button id="mode-full" type="button" class="action-btn action-btn--active" aria-pressed="true">Full briefing</button>
+        <button id="mode-tldr" type="button" class="action-btn" aria-pressed="false">TL;DR only</button>
         <button id="copy-link-btn" type="button" class="action-btn">Copy link</button>
       </div>
     </div>
@@ -97,8 +97,14 @@
       function setMode(compact) {
         if (takeaways) takeaways.style.display = compact ? "none" : "";
         if (diff) diff.style.display = compact ? "none" : "";
-        if (modeFull) modeFull.classList.toggle("action-btn--active", !compact);
-        if (modeTldr) modeTldr.classList.toggle("action-btn--active", compact);
+        if (modeFull) {
+          modeFull.classList.toggle("action-btn--active", !compact);
+          modeFull.setAttribute("aria-pressed", compact ? "false" : "true");
+        }
+        if (modeTldr) {
+          modeTldr.classList.toggle("action-btn--active", compact);
+          modeTldr.setAttribute("aria-pressed", compact ? "true" : "false");
+        }
       }
 
       if (modeFull) modeFull.addEventListener("click", function () { setMode(false); });
@@ -110,7 +116,10 @@
             await navigator.clipboard.writeText(window.location.href);
             copyBtn.textContent = "Copied!";
             setTimeout(function () { copyBtn.textContent = "Copy link"; }, 1800);
-          } catch (_e) {}
+          } catch (_e) {
+            copyBtn.textContent = "Copy failed";
+            setTimeout(function () { copyBtn.textContent = "Copy link"; }, 1800);
+          }
         });
       }
     })();
