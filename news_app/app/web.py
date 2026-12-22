@@ -10,6 +10,7 @@ from apscheduler.schedulers.background import BackgroundScheduler
 from flask import Flask, Response, abort, jsonify, make_response, redirect, render_template, request, url_for
 
 import app.config as config
+import app.db as db_mod
 from app.cache import (
     bump_feed_version,
     cache_status,
@@ -50,12 +51,17 @@ app = Flask(__name__, template_folder=str(TEMPLATE_DIR), static_folder=str(STATI
 _sync_started = False
 _sync_lock = threading.Lock()
 _sync_running = False
+_initialized_db_path: str = ""
 
 
 @app.before_request
 def ensure_db_initialized() -> None:
-    """Ensure SQLite tables exist before handling requests."""
-    init_db()
+    """Ensure SQLite tables exist once per database path."""
+    global _initialized_db_path
+    current_path = db_mod.DB_PATH
+    if _initialized_db_path != current_path or not os.path.exists(current_path):
+        init_db()
+        _initialized_db_path = current_path
 
 
 @app.context_processor
