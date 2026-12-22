@@ -172,6 +172,7 @@
       let activeSort = {{ active_sort|tojson }};
       let nextOffset = Number({{ next_offset|tojson }});
       let hasMore = Boolean({{ has_more|tojson }});
+      const hasRedis = {{ 'true' if redis_status == 'connected' else 'false' }};
       let loading = false;
       let scrollScheduled = false;
       let searchTimer = null;
@@ -436,6 +437,7 @@
             const note = document.createElement("p");
             note.id = "cache-note";
             note.className = "feed-end-note";
+            note.setAttribute("aria-live", "polite");
             status.appendChild(note);
 
             const sentinel = document.createElement("div");
@@ -456,7 +458,10 @@
         }
 
         if (statsEl) {
-          statsEl.textContent = totalCount + (totalCount === 1 ? " briefing" : " briefings");
+          statsEl.textContent =
+            totalCount +
+            (totalCount === 1 ? " briefing" : " briefings") +
+            (hasRedis ? " · Redis" : "");
         }
         attachObserver();
       }
