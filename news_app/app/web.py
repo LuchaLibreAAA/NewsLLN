@@ -417,7 +417,7 @@ def api_stories() -> Any:
 @app.route("/api/search")
 def api_search() -> Any:
     """Search local summarized briefings and live NewsAPI articles (Redis-cached)."""
-    query = request.args.get("q", "").strip()
+    query = request.args.get("q", "").strip()[:200]
     category = request.args.get("category", "").strip()
     if not query:
         return jsonify({"error": "Search query 'q' is required"}), 400
@@ -463,7 +463,7 @@ def api_search_ingest() -> Any:
     """Fetch and summarize up to 5 NewsAPI articles for a searched topic."""
     global _sync_running
     data = request.get_json(silent=True) or {}
-    query = str(data.get("query", "")).strip()
+    query = str(data.get("query", "")).strip()[:200]
     if not query:
         return jsonify({"error": "Search query is required"}), 400
     if not config.NEWSAPI_KEY:
@@ -531,6 +531,8 @@ def api_chat() -> Any:
         try:
             story_id = int(raw_story_id)
         except (TypeError, ValueError):
+            return jsonify({"error": "Invalid story_id"}), 400
+        if story_id <= 0:
             return jsonify({"error": "Invalid story_id"}), 400
 
     try:
