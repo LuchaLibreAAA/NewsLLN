@@ -19,7 +19,7 @@
         </span>
         <button class="action-btn" type="submit" style="margin-left: 6px;">Search</button>
       </form>
-      <button id="sort-btn" class="action-btn{% if active_sort != 'latest' %} action-btn--active{% endif %}" type="button" title="Toggle photos-first vs latest chronological order">
+      <button id="sort-btn" class="action-btn{% if active_sort != 'latest' %} action-btn--active{% endif %}" type="button" aria-pressed="{{ 'true' if active_sort != 'latest' else 'false' }}" title="Toggle photos-first vs latest chronological order">
         {% if active_sort == 'latest' %}Order: Latest{% else %}Photos first{% endif %}
       </button>
       <button id="sync-btn" class="sync-btn" type="button" title="Fetch and summarize new articles">
@@ -479,6 +479,7 @@
           const isPhotos = activeSort !== "latest";
           sortBtn.textContent = isPhotos ? "Photos first" : "Order: Latest";
           sortBtn.classList.toggle("action-btn--active", isPhotos);
+          sortBtn.setAttribute("aria-pressed", isPhotos ? "true" : "false");
         }
 
         const params = new URLSearchParams();
