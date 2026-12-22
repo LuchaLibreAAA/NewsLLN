@@ -202,3 +202,45 @@ def test_security_header_about_copy_and_input_guards(tmp_path: Path) -> None:
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_template_accessibility_and_newsapi_copy(tmp_path: Path) -> None:
+    """Verify NewsAPI syncing copy and aria/keyboard hooks across templates."""
+    orig_db = db.DB_PATH
+    orig_sync = web._sync_running
+    try:
+        db_path = str(tmp_path / "ui_a11y.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+
+        client = web.app.test_client()
+        web._sync_running = True
+        home_html = client.get("/").get_data(as_text=True)
+        assert "Fetching NewsAPI headlines" in home_html
+        assert "Fetching RSS feeds" not in home_html
+        assert 'id="sort-btn"' in home_html
+        assert 'aria-pressed="true"' in home_html
+        assert 'aria-label="Ask about the news"' in home_html
+        assert 'ev.key === "Escape"' in home_html
+        assert "hasRedis" in home_html
+
+        sid = db.insert_source("Wire", "newsapi://wire", "World")
+        db.insert_article(sid, "https://example.com/s", "Story", "Body", "2026-12-23")
+        st_id = db.create_story("Story", "World")
+        db.assign_article_to_story(1, st_id)
+        db.save_story_summary(
+            st_id,
+            json.dumps({"headline": "A11y Story", "tldr": "Summary.", "bullets": []}),
+            "A11y Story",
+        )
+        story_html = client.get(f"/story/{st_id}").get_data(as_text=True)
+        assert 'role="group" aria-label="Briefing detail mode"' in story_html
+        assert 'id="mode-full"' in story_html
+        assert 'aria-pressed="true"' in story_html
+        assert 'aria-pressed="false"' in story_html
+        assert "Copy failed" in story_html
+    finally:
+        web._sync_running = orig_sync
+        db.DB_PATH = orig_db
+        cfg.DB_PATH = orig_db
