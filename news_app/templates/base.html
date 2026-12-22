@@ -1298,20 +1298,29 @@
         chipsEl.appendChild(chip);
       });
 
-      function toggleDrawer(open) {
+      function toggleDrawer(open, restoreFocus) {
         drawer.hidden = !open;
         launcher.setAttribute("aria-expanded", open ? "true" : "false");
-        if (open) input.focus();
+        if (open) {
+          input.focus();
+        } else if (restoreFocus) {
+          launcher.focus();
+        }
       }
 
       launcher.addEventListener("click", function () {
-        toggleDrawer(drawer.hidden);
+        toggleDrawer(drawer.hidden, true);
       });
       if (closeBtn) {
         closeBtn.addEventListener("click", function () {
-          toggleDrawer(false);
+          toggleDrawer(false, true);
         });
       }
+      document.addEventListener("keydown", function (ev) {
+        if (ev.key === "Escape" && !drawer.hidden) {
+          toggleDrawer(false, true);
+        }
+      });
 
       function appendMessage(text, role, sources) {
         const box = document.createElement("div");
