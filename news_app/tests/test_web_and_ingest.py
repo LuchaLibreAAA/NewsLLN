@@ -158,3 +158,47 @@ def test_health_and_story_routes(tmp_path: Path) -> None:
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_security_header_about_copy_and_input_guards(tmp_path: Path) -> None:
+    """Verify nosniff header, NewsAPI About copy, bad id_map handling, and chat story_id bounds."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "web_guards.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+
+        client = web.app.test_client()
+        health = client.get("/health")
+        assert health.headers.get("X-Content-Type-Options") == "nosniff"
+
+        about_html = client.get("/about").get_data(as_text=True)
+        assert "NewsAPI v2" in about_html
+        assert "RSS reporting" not in about_html
+
+        bad_chat = client.post("/api/chat", json={"question": "Any news?", "story_id": -1})
+        assert bad_chat.status_code == 400
+
+        assert web._safe_image_url("  https://example.com/a.jpg  ") == "https://example.com/a.jpg"
+        sources, aid_map = web._build_source_index(
+            [{"id": 1, "source_name": "Wire", "title": "T", "url": "https://example.com/1"}],
+            {"a1": "not-an-int", "a2": 1},
+        )
+        assert len(sources) == 1
+        assert aid_map == {"a2": 1}
+
+        long_q = "a" * 300
+        with patch.object(web, "search_newsapi", return_value=[]) as mock_search:
+            orig_key = cfg.NEWSAPI_KEY
+            try:
+                cfg.NEWSAPI_KEY = "test-key"
+                resp = client.get(f"/api/search?q={long_q}")
+                assert resp.status_code == 200
+                assert len(resp.get_json()["query"]) == 200
+                assert len(mock_search.call_args.args[0]) == 200
+            finally:
+                cfg.NEWSAPI_KEY = orig_key
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
