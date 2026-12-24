@@ -22,11 +22,11 @@ _CHARS_SUFFIX_RE = re.compile(r"\s*\[\+\d+\s+chars\]\s*$")
 
 
 def _valid_image_url(url: str | None) -> str | None:
-    """Return a cleaned http/https image URL, or None if invalid."""
+    """Return a cleaned http/https image URL without internal whitespace, or None."""
     if not url or not isinstance(url, str):
         return None
     cleaned = url.strip()
-    if cleaned.startswith(("https://", "http://")):
+    if cleaned.startswith(("https://", "http://")) and not any(ch.isspace() for ch in cleaned):
         return cleaned
     return None
 
