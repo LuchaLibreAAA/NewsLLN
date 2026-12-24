@@ -13,7 +13,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Redis](https://img.shields.io/badge/Redis-Cached-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-26%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-28%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from NewsAPI across global categories, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
@@ -132,7 +132,7 @@ sequenceDiagram
 | ⚡ **Cache** | `redis` | Optional remote/local Redis caching for feeds, stories, NewsAPI & LLM calls |
 | ⏱️ **Jobs** | `APScheduler` | 30-minute background ingestion/summarization loop |
 | ⚙️ **Config** | `python-dotenv` | `.env` secret & runtime configuration loading |
-| 🧪 **Testing** | `pytest` | 26 offline unit & route tests covering clustering, DB, Redis, NewsAPI, chat & Flask |
+| 🧪 **Testing** | `pytest` | 28 offline unit & route tests covering clustering, DB, Redis, NewsAPI, chat & Flask |
 
 ---
 
@@ -270,7 +270,7 @@ pytest -v
 - `tests/test_web_and_ingest.py` — validates image URL extraction/safety, `/health`, `/`, `/api/stories`, `/api/search`, `/api/search/ingest` sync lock, `/favicon.ico`, editorial `404` responses, `/story/<id>`, and XSS escaping.
 - `tests/test_cache.py` — validates Redis status/versioning, LLM API skip on cache hit, and `/api/stories` + `/story/<id>` Redis serving with zero repeat DB hits.
 - `tests/test_chat.py` — validates `/api/chat` story grounding and strict isolation of `GEMINI_CHAT_API_KEY`.
-- All **26** unit and route tests run **100% offline** with no network or Gemini API calls.
+- All **28** unit and route tests run **100% offline** with no network or Gemini API calls.
 
 ---
 
