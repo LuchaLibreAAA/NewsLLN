@@ -28,8 +28,10 @@ STOP_WORDS: set[str] = {
 _PUBLISHER_SUFFIX_RE = re.compile(r"\s+(?:-|–|—|\|)\s+[^-|–—|]{2,40}$")
 
 
-def keywords(title: str) -> set[str]:
+def keywords(title: str | None) -> set[str]:
     """Lowercase, strip publisher suffix and punctuation, drop stop words and short words."""
+    if not title or not isinstance(title, str):
+        return set()
     without_publisher = _PUBLISHER_SUFFIX_RE.sub("", title.strip())
     cleaned = re.sub(r"[^a-z0-9\s]", " ", without_publisher.lower())
     return {
