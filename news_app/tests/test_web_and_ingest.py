@@ -9,11 +9,12 @@ from app.ingest import extract_image_url
 
 
 def test_extract_image_url_priority_and_safety() -> None:
-    """Verify urlToImage priority, og:image fallback, and non-HTTP rejection."""
+    """Verify urlToImage priority, og:image fallback, and non-HTTP/whitespace rejection."""
     html = '<html><head><meta property="og:image" content="https://example.com/og.jpg"></head></html>'
     assert extract_image_url(html, {"urlToImage": "https://example.com/api.jpg"}) == "https://example.com/api.jpg"
     assert extract_image_url(html, {}) == "https://example.com/og.jpg"
     assert extract_image_url("<html></html>", {"urlToImage": "javascript:alert(1)"}) is None
+    assert extract_image_url("<html></html>", {"urlToImage": "https://example.com/bad url.jpg"}) is None
 
 
 def test_health_and_story_routes(tmp_path: Path) -> None:

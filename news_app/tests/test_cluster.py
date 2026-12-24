@@ -36,3 +36,9 @@ def test_keywords_strips_publisher_suffix() -> None:
     assert "english" not in kw_dash
     assert "india" in kw_dash
     assert "rescue" in kw_dash
+
+
+def test_keywords_handles_none_and_blank() -> None:
+    """Verify None or whitespace-only titles return an empty keyword set."""
+    assert keywords(None) == set()
+    assert keywords("   ") == set()
