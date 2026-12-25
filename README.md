@@ -2,7 +2,7 @@
 
 <img src="news_app/static/images/wireline-logo.jpg" alt="Wireline Logo" width="160" />
 
-# Wireline
+#Wireline
 
 ### *NewsAPI-Powered Aggregator & Gemini Briefing Newspaper*
 
