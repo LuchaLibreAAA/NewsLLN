@@ -15,6 +15,8 @@ Keep your reply brief (2 to 4 sentences or short bullet points) and cite story h
 def _format_story_context(row: Any, include_sources: bool = False) -> tuple[str, dict[str, Any]]:
     """Format a story row into prompt context text and a clickable source dict."""
     summary = json.loads(row["summary_json"])
+    if not isinstance(summary, dict):
+        raise TypeError("Story summary_json must decode to a JSON object.")
     story_id = int(row["id"])
     headline = summary.get("headline") or row["title"] or "Untitled story"
     tldr = summary.get("tldr", "")
@@ -84,16 +86,14 @@ def answer_question(question: str, story_id: int | None = None) -> dict[str, Any
         row = get_story(story_id)
         if row is None or not row["summary_json"]:
             raise LookupError(f"Story {story_id} not found.")
-        block, ref = _format_story_context(row, include_sources=True)
+        try:
+            block, ref = _format_story_context(row, include_sources=True)
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise LookupError(f"Story {story_id} summary is unavailable.") from exc
         context_blocks.append(block)
         refs.append(ref)
     else:
         rows = _select_relevant_stories(cleaned)
-        if not rows:
-            return {
-                "answer": "No summarized briefings are available yet. Run or refresh the news pipeline first.",
-                "sources": [],
-            }
         for row in rows:
             try:
                 block, ref = _format_story_context(row)
@@ -101,6 +101,11 @@ def answer_question(question: str, story_id: int | None = None) -> dict[str, Any
                 refs.append(ref)
             except (TypeError, json.JSONDecodeError):
                 continue
+        if not context_blocks:
+            return {
+                "answer": "No summarized briefings are available yet. Run or refresh the news pipeline first.",
+                "sources": [],
+            }
 
     user_prompt = (
         "Briefings:\n\n"
