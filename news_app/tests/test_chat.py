@@ -140,3 +140,33 @@ def test_chat_skips_malformed_story_json(tmp_path: Path) -> None:
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_chat_rejects_non_dict_summary_and_empty_context(tmp_path: Path) -> None:
+    """Verify non-dict summary_json raises LookupError when scoped and falls back when general."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "chat_non_dict.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+
+        sid = db.insert_source("Wire", "newsapi://wire", "Tech")
+        db.insert_article(sid, "https://example.com/1", "Array summary", "Body", "2026-12-21")
+        st_id = db.create_story("Array summary", "Tech")
+        db.assign_article_to_story(1, st_id)
+        db.save_story_summary(st_id, json.dumps(["not", "an", "object"]), "Array summary")
+
+        with patch.object(chat, "ask_llm", side_effect=AssertionError("LLM must not be called")):
+            general = chat.answer_question("What happened?")
+            assert "No summarized briefings" in general["answer"]
+            assert general["sources"] == []
+
+        try:
+            chat.answer_question("Details?", story_id=st_id)
+            raise AssertionError("Expected LookupError for non-dict story summary")
+        except LookupError:
+            pass
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
