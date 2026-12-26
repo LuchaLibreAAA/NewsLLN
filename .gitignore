@@ -6,3 +6,4 @@ news_app/venv/
 *.pyc
 .pytest_cache/
 news_app/.pytest_cache/
+.vscode/
