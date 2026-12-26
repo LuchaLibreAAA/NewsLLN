@@ -169,3 +169,38 @@ def test_web_infinite_scroll_and_detail_served_from_redis(tmp_path: Path) -> Non
         config.DB_PATH = orig_db
         config.REDIS_URL = orig_url
         cache.reset_cache_state()
+
+
+def test_cache_error_backoff_ttl_zero_and_negative_versions() -> None:
+    """Verify Redis error cooldown, ttl=0 storage, invalid JSON decode, and version clamping."""
+    orig_url = config.REDIS_URL
+    cache.reset_cache_state()
+
+    try:
+        assert cache.feed_page_key(-4, 8, 0) == cache.feed_page_key(0, 8, 0)
+        assert cache.feed_count_key(-4, "Tech", "ai") == cache.feed_count_key(0, "Tech", "ai")
+        assert cache.story_detail_key(-2, 7) == "wireline:story:v0:7"
+
+        config.REDIS_URL = "redis://down.example.com:6379/0"
+        with patch.object(cache.redis, "from_url", side_effect=cache.RedisError("down")) as mock_from_url:
+            assert cache.cache_status() == "unavailable"
+            # Subsequent call within cooldown must not re-attempt redis.from_url
+            assert cache.get_redis_client() is None
+            mock_from_url.assert_called_once()
+
+        cache.reset_cache_state()
+        fake = FakeRedis()
+        fake.store["bad-json"] = "{not-valid"
+        with patch.object(cache.redis, "from_url", return_value=fake):
+            assert cache.get_cached_json("bad-json") is None
+            assert cache.set_cached_json("zero-ttl", {"ok": True}, ttl=0) is True
+            assert cache.get_cached_json("zero-ttl") == {"ok": True}
+            assert cache.set_cached_text("raw-zero", "hello", ttl=0) is True
+            assert cache.get_cached_text("raw-zero") == "hello"
+
+        with patch.object(fake, "setex", side_effect=cache.RedisError("write failed")):
+            assert cache.set_cached_json("fail-write", {"a": 1}, ttl=60) is False
+            assert cache.get_redis_client() is None
+    finally:
+        config.REDIS_URL = orig_url
+        cache.reset_cache_state()
