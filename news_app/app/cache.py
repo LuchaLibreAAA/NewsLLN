@@ -91,27 +91,30 @@ def feed_page_key(
     sort_mode: str = "photos",
 ) -> str:
     """Return the versioned Redis key for a paginated feed response."""
+    safe_version = max(0, int(version))
     safe_limit = max(0, int(limit))
     safe_offset = max(0, int(offset))
     if not category and not query and sort_mode == "photos":
-        return f"wireline:feed:v{version}:p:{safe_limit}:{safe_offset}"
+        return f"wireline:feed:v{safe_version}:p:{safe_limit}:{safe_offset}"
     digest = hashlib.sha256(
         f"{category.lower()}\x1f{query.lower()}\x1f{sort_mode}".encode("utf-8")
     ).hexdigest()[:16]
-    return f"wireline:feed:v{version}:f:{digest}:p:{safe_limit}:{safe_offset}"
+    return f"wireline:feed:v{safe_version}:f:{digest}:p:{safe_limit}:{safe_offset}"
 
 
 def feed_count_key(version: int, category: str = "", query: str = "") -> str:
     """Return the versioned Redis key for the total summarized story count."""
+    safe_version = max(0, int(version))
     if not category and not query:
-        return f"wireline:feed:v{version}:count"
+        return f"wireline:feed:v{safe_version}:count"
     digest = hashlib.sha256(f"{category.lower()}\x1f{query.lower()}".encode("utf-8")).hexdigest()[:16]
-    return f"wireline:feed:v{version}:f:{digest}:count"
+    return f"wireline:feed:v{safe_version}:f:{digest}:count"
 
 
 def story_detail_key(version: int, story_id: int) -> str:
     """Return the versioned Redis key for a story briefing payload."""
-    return f"wireline:story:v{version}:{story_id}"
+    safe_version = max(0, int(version))
+    return f"wireline:story:v{safe_version}:{story_id}"
 
 
 def newsapi_query_key(endpoint: str, params: dict[str, Any]) -> str:
