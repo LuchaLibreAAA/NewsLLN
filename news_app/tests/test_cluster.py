@@ -1,4 +1,8 @@
-from app.cluster import keywords, similarity
+from pathlib import Path
+
+import app.config as cfg
+import app.db as db
+from app.cluster import cluster_articles, keywords, similarity
 
 
 def test_keywords_basic() -> None:
@@ -42,3 +46,31 @@ def test_keywords_handles_none_and_blank() -> None:
     """Verify None or whitespace-only titles return an empty keyword set."""
     assert keywords(None) == set()
     assert keywords("   ") == set()
+
+
+def test_cluster_articles_groups_similar_and_separates_unrelated(tmp_path: Path) -> None:
+    """Verify cluster_articles groups matching 48h articles and splits unrelated stories."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "cluster_test.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+
+        src_a = db.insert_source("Wire A", "newsapi://wire-a", "Sports")
+        src_b = db.insert_source("Wire B", "newsapi://wire-b", "Tech")
+        db.insert_article(src_a, "https://example.com/1", "India wins Test series against Australia in Sydney", "Body", "2026-12-27")
+        db.insert_article(src_a, "https://example.com/2", "Australia loses Test series to India", "Body", "2026-12-27")
+        db.insert_article(src_b, "https://example.com/3", "Apple unveils faster quantum laptop chip", "Body", "2026-12-27")
+
+        created = cluster_articles()
+        assert created == 2
+        assert db.get_articles_without_story() == []
+
+        conn = db.get_conn()
+        stories = conn.execute("SELECT id, article_count FROM stories ORDER BY id").fetchall()
+        conn.close()
+        assert [int(row["article_count"]) for row in stories] == [2, 1]
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
