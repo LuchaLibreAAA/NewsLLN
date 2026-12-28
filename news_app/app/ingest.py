@@ -83,8 +83,9 @@ def fetch_newsapi(endpoint: str, params: dict[str, Any]) -> list[dict[str, Any]]
     )
     resp.raise_for_status()
     payload = resp.json()
-    if payload.get("status") != "ok":
-        raise RuntimeError(payload.get("message") or "NewsAPI request failed")
+    if not isinstance(payload, dict) or payload.get("status") != "ok":
+        message = payload.get("message") if isinstance(payload, dict) else None
+        raise RuntimeError(message or "NewsAPI request failed")
 
     articles = [a for a in payload.get("articles", []) if isinstance(a, dict)]
     set_cached_json(cache_key, articles, ttl=NEWSAPI_CACHE_TTL_SECONDS)
@@ -209,7 +210,7 @@ def search_newsapi(query: str, limit: int = 8) -> list[dict[str, Any]]:
 def ingest_search_topic(query: str, limit: int = 5) -> int:
     """Fetch and store up to limit articles matching a search query for summarization."""
     cleaned = query.strip()[:200]
-    if not cleaned:
+    if not cleaned or limit <= 0:
         return 0
     articles = fetch_newsapi(
         "everything",
