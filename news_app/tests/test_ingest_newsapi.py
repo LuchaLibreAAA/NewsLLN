@@ -152,3 +152,34 @@ def test_extract_skips_non_html_content_type() -> None:
         assert body is not None
         assert "renewable targets" in body
         assert img == "https://example.com/report.jpg"
+
+
+def test_fetch_newsapi_non_dict_and_zero_limit_search_ingest() -> None:
+    """Verify non-dict NewsAPI payloads raise RuntimeError and zero-limit ingest skips HTTP."""
+    orig_key = cfg.NEWSAPI_KEY
+    orig_redis = cfg.REDIS_URL
+    cache.reset_cache_state()
+    try:
+        cfg.NEWSAPI_KEY = "test-newsapi-key"
+        cfg.REDIS_URL = ""
+
+        bad_resp = SimpleNamespace(
+            status_code=200,
+            raise_for_status=lambda: None,
+            json=lambda: ["unexpected", "list"],
+        )
+        with patch.object(ingest.requests, "get", return_value=bad_resp):
+            try:
+                ingest.fetch_newsapi("top-headlines", {"language": "en"})
+                raise AssertionError("Expected RuntimeError on non-dict NewsAPI payload")
+            except RuntimeError as exc:
+                assert "NewsAPI request failed" in str(exc)
+
+        with patch.object(ingest.requests, "get", side_effect=AssertionError("HTTP must not run")):
+            assert ingest.ingest_search_topic("ai", limit=0) == 0
+            assert ingest.ingest_search_topic("   ", limit=5) == 0
+            assert ingest.search_newsapi("   ", limit=5) == []
+    finally:
+        cfg.NEWSAPI_KEY = orig_key
+        cfg.REDIS_URL = orig_redis
+        cache.reset_cache_state()
