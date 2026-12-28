@@ -117,8 +117,20 @@ def _summarize_single_article_story(story: Any, article: Any) -> bool:
     if not article["summary_json"]:
         return False
     art_sum = json.loads(article["summary_json"])
-    bullets = art_sum.get("bullets", [])
-    headline = art_sum.get("headline") or story["title"] or article["title"]
+    if not isinstance(art_sum, dict):
+        return False
+    raw_bullets = art_sum.get("bullets")
+    bullets = (
+        [b.strip() for b in raw_bullets if isinstance(b, str) and b.strip()]
+        if isinstance(raw_bullets, list)
+        else []
+    )
+    raw_headline = art_sum.get("headline")
+    headline = (
+        (raw_headline.strip() if isinstance(raw_headline, str) and raw_headline.strip() else None)
+        or story["title"]
+        or article["title"]
+    )
     summary = {
         "headline": headline,
         "tldr": bullets[0] if bullets else headline,
@@ -151,16 +163,25 @@ def summarize_stories() -> int:
 
             id_map: dict[str, int] = {}
             lines: list[str] = []
-            for idx, art in enumerate(summarized, start=1):
-                aid = f"a{idx}"
-                id_map[aid] = int(art["id"])
+            for art in summarized:
                 art_sum = json.loads(art["summary_json"])
-                bullets_str = " ".join(art_sum.get("bullets", []))
+                if not isinstance(art_sum, dict):
+                    continue
+                aid = f"a{len(id_map) + 1}"
+                id_map[aid] = int(art["id"])
+                raw_bullets = art_sum.get("bullets")
+                bullets_str = (
+                    " ".join(b for b in raw_bullets if isinstance(b, str))
+                    if isinstance(raw_bullets, list)
+                    else ""
+                )
                 lines.append(
                     f"[{aid}] Source: {art['source_name']} | "
                     f"Headline: {art_sum.get('headline', art['title'])} | "
                     f"Bullets: {bullets_str}"
                 )
+            if len(id_map) < 2:
+                continue
 
             reply = ask_llm(STORY_SYSTEM_PROMPT, "\n".join(lines))
             parsed = parse_json_reply(reply)
