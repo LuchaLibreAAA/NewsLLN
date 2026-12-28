@@ -143,6 +143,7 @@ def update_article_image(article_id: int, image_url: str) -> None:
 
 def get_articles_without_summary(limit: int) -> list[sqlite3.Row]:
     """Return up to limit articles that have no summary_json."""
+    safe_limit = max(0, int(limit))
     conn = get_conn()
     try:
         return conn.execute(
@@ -152,7 +153,7 @@ def get_articles_without_summary(limit: int) -> list[sqlite3.Row]:
             ORDER BY id ASC
             LIMIT ?
             """,
-            (limit,),
+            (safe_limit,),
         ).fetchall()
     finally:
         conn.close()
@@ -177,9 +178,10 @@ def get_articles_without_story() -> list[sqlite3.Row]:
 
 def get_recent_story_articles(hours: int) -> list[sqlite3.Row]:
     """Return articles assigned to a story within the last hours hours."""
+    safe_hours = max(0, int(hours))
     conn = get_conn()
     try:
-        offset = f"-{hours} hours"
+        offset = f"-{safe_hours} hours"
         return conn.execute(
             """
             SELECT * FROM articles
@@ -374,6 +376,8 @@ def list_stories(
         if photos_first
         else "last_updated DESC, id DESC"
     )
+    safe_limit = max(0, int(limit))
+    safe_offset = max(0, int(offset))
     conn = get_conn()
     try:
         return conn.execute(
@@ -385,7 +389,7 @@ def list_stories(
             ORDER BY {order_sql}
             LIMIT ? OFFSET ?
             """,
-            (*params, limit, offset),
+            (*params, safe_limit, safe_offset),
         ).fetchall()
     finally:
         conn.close()
