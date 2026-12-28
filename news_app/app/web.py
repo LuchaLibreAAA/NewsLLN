@@ -78,10 +78,10 @@ def inject_edition_date() -> dict[str, str]:
 
 
 def _safe_image_url(url: str | None) -> str:
-    """Return a trimmed http/https image URL or an empty string."""
+    """Return a trimmed http/https image URL without internal whitespace, or empty string."""
     if url and isinstance(url, str):
         cleaned = url.strip()
-        if cleaned.startswith(("https://", "http://")):
+        if cleaned.startswith(("https://", "http://")) and not any(ch.isspace() for ch in cleaned):
             return cleaned
     return ""
 
@@ -138,6 +138,8 @@ def _serialize_story_card(row: Any) -> dict[str, Any] | None:
     try:
         summary = json.loads(row["summary_json"])
     except (TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(summary, dict):
         return None
     story_id = int(row["id"])
     fallback_url = _fallback_image_url(row["category"])
