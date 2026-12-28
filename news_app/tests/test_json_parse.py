@@ -102,3 +102,36 @@ def test_summarize_stories_sanitizes_bullets_and_sources(tmp_path: Path) -> None
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_single_article_story_synthesis_and_non_dict_guard(tmp_path: Path) -> None:
+    """Verify single-article synthesis and non-dict summary_json skipping."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "single_story.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+        src = db.insert_source("Wire", "newsapi://wire", "World")
+
+        db.insert_article(src, "https://example.com/1", "Good Title", "Body", "2026-12-27")
+        db.save_article_summary(1, json.dumps({"headline": "Good Story", "bullets": ["Point A.", "", 123]}))
+        st_good = db.create_story("Good Title", "World")
+        db.assign_article_to_story(1, st_good)
+
+        db.insert_article(src, "https://example.com/2", "Bad Title", "Body", "2026-12-27")
+        db.save_article_summary(2, json.dumps(["not", "a", "dict"]))
+        st_bad = db.create_story("Bad Title", "World")
+        db.assign_article_to_story(2, st_bad)
+
+        with patch.object(summ, "ask_llm", side_effect=AssertionError("LLM must not run")):
+            assert summ.summarize_stories() == 1
+
+        saved = json.loads(db.get_story(st_good)["summary_json"])
+        assert saved["headline"] == "Good Story"
+        assert saved["tldr"] == "Point A."
+        assert saved["bullets"] == [{"text": "Point A.", "sources": ["a1"]}]
+        assert db.get_story(st_bad)["summary_json"] is None
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
