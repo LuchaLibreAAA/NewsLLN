@@ -245,3 +245,24 @@ def test_template_accessibility_and_newsapi_copy(tmp_path: Path) -> None:
         web._sync_running = orig_sync
         db.DB_PATH = orig_db
         cfg.DB_PATH = orig_db
+
+
+def test_safe_image_url_whitespace_and_serialize_story_card_guards(tmp_path: Path) -> None:
+    """Verify _safe_image_url rejects internal whitespace and _serialize_story_card rejects bad JSON."""
+    assert web._safe_image_url("https://example.com/bad url.jpg") == ""
+    assert web._safe_image_url("javascript:alert(1)") == ""
+
+    orig_db = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "serialize_guards.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+        with web.app.test_request_context():
+            assert web._fallback_image_url("Tech & AI!") == "/fallback-image/techai.svg"
+            assert web._fallback_image_url("") == "/fallback-image/news.svg"
+            assert web._serialize_story_card({"id": 1, "summary_json": "{bad"}) is None
+            assert web._serialize_story_card({"id": 1, "summary_json": "[1, 2]"}) is None
+    finally:
+        db.DB_PATH = orig_db
+        cfg.DB_PATH = orig_db
