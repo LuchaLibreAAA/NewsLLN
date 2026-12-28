@@ -122,3 +122,40 @@ def test_story_image_subquery_ignores_non_http_urls(tmp_path: Path) -> None:
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_db_clamps_negative_bounds_and_filters_by_source_or_category(tmp_path: Path) -> None:
+    """Verify negative limit/offset/hours clamp safely and category/query filters work."""
+    orig = db.DB_PATH
+    try:
+        _use_temp_db(tmp_path)
+        sid_reuters = db.insert_source("Reuters Wire", "newsapi://reuters", "Business")
+        sid_bbc = db.insert_source("BBC Tech", "newsapi://bbc-tech", "Tech")
+
+        db.insert_article(sid_reuters, "https://example.com/r1", "Markets Rally", "Body", "2026-12-27")
+        db.insert_article(sid_bbc, "https://example.com/b1", "Chip Launch", "Body", "2026-12-27")
+        st1 = db.create_story("Markets Rally", "Business")
+        st2 = db.create_story("Chip Launch", "Tech")
+        db.assign_article_to_story(1, st1)
+        db.assign_article_to_story(2, st2)
+        db.save_story_summary(st1, json.dumps({"headline": "Markets", "tldr": "Stocks up."}), "Markets")
+        db.save_story_summary(st2, json.dumps({"headline": "Chips", "tldr": "Fast CPU."}), "Chips")
+
+        assert db.get_articles_without_summary(-1) == []
+        assert db.list_stories(-5) == []
+        assert len(db.list_stories(10, offset=-3)) == 2
+
+        conn = db.get_conn()
+        with conn:
+            conn.execute("UPDATE articles SET created_at = datetime('now', '-1 hour')")
+        conn.close()
+        assert db.get_recent_story_articles(-4) == []
+        assert len(db.get_recent_story_articles(2)) == 2
+
+        assert db.list_categories() == ["Business", "Tech"]
+        assert db.count_summarized_stories(category="business") == 1
+        assert db.count_summarized_stories(query="reuters") == 1
+        assert [r["title"] for r in db.list_stories(10, query="reuters")] == ["Markets"]
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
