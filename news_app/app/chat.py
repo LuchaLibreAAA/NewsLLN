@@ -20,11 +20,21 @@ def _format_story_context(row: Any, include_sources: bool = False) -> tuple[str,
     story_id = int(row["id"])
     headline = summary.get("headline") or row["title"] or "Untitled story"
     tldr = summary.get("tldr", "")
-    bullets = [
-        b.get("text", "") if isinstance(b, dict) else str(b)
-        for b in summary.get("bullets", [])
-    ]
-    disagreements = [str(d) for d in summary.get("disagreements", []) if d]
+    raw_bullets = summary.get("bullets")
+    bullets = (
+        [
+            b.get("text", "") if isinstance(b, dict) else str(b)
+            for b in raw_bullets
+        ]
+        if isinstance(raw_bullets, list)
+        else []
+    )
+    raw_disagreements = summary.get("disagreements")
+    disagreements = (
+        [str(d) for d in raw_disagreements if d]
+        if isinstance(raw_disagreements, list)
+        else []
+    )
 
     lines = [
         f"Story #{story_id} ({row['category'] or 'News'}): {headline}",
