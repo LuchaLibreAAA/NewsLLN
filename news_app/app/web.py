@@ -247,6 +247,8 @@ def _load_story_detail(
         summary = json.loads(row["summary_json"])
     except (TypeError, json.JSONDecodeError):
         return None
+    if not isinstance(summary, dict):
+        return None
 
     articles = get_story_articles(story_id)
     id_map = summary.get("id_map", {})
@@ -254,16 +256,18 @@ def _load_story_detail(
         id_map = {}
     sources, aid_to_num = _build_source_index(articles, id_map)
 
+    raw_bullets = summary.get("bullets")
     bullets: list[dict[str, Any]] = []
-    for item in summary.get("bullets", []):
+    for item in raw_bullets if isinstance(raw_bullets, list) else []:
         if isinstance(item, dict):
             text = str(item.get("text", ""))
-            raw_sources = item.get("sources", [])
+            raw_sources = item.get("sources")
+            source_list = raw_sources if isinstance(raw_sources, list) else []
         else:
             text = str(item)
-            raw_sources = []
+            source_list = []
         nums: list[int] = []
-        for aid in raw_sources:
+        for aid in source_list:
             if aid in aid_to_num:
                 nums.append(aid_to_num[aid])
             elif isinstance(aid, str) and aid.startswith("a") and aid[1:].isdigit():
@@ -272,7 +276,12 @@ def _load_story_detail(
                     nums.append(idx)
         bullets.append({"text": text, "source_nums": nums})
 
-    disagreements = [str(d) for d in summary.get("disagreements", []) if d]
+    raw_disagreements = summary.get("disagreements")
+    disagreements = (
+        [str(d) for d in raw_disagreements if d]
+        if isinstance(raw_disagreements, list)
+        else []
+    )
     fallback_url = _fallback_image_url(row["category"])
     story_data = {
         "id": int(row["id"]),
