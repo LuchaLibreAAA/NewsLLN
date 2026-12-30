@@ -150,8 +150,8 @@ def bump_feed_version() -> int:
     if client is None:
         return 1
     try:
-        return int(client.incr(FEED_VERSION_KEY))
-    except (RedisError, OSError):
+        return max(1, int(client.incr(FEED_VERSION_KEY)))
+    except (RedisError, OSError, ValueError):
         _mark_unavailable()
         return 1
 
