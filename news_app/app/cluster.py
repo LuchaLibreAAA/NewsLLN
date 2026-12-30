@@ -54,9 +54,9 @@ def cluster_articles() -> int:
     unassigned = get_articles_without_story()
     recent = get_recent_story_articles(48)
     recent_pool: list[tuple[int, set[str]]] = [
-        (int(row["story_id"]), keywords(row["title"]))
+        (int(row["story_id"]), kw)
         for row in recent
-        if row["story_id"] is not None
+        if row["story_id"] is not None and (kw := keywords(row["title"]))
     ]
 
     new_stories = 0
@@ -65,11 +65,12 @@ def cluster_articles() -> int:
         best_score = 0.0
         best_story_id: int | None = None
 
-        for story_id, recent_kw in recent_pool:
-            score = similarity(article_kw, recent_kw)
-            if score > best_score:
-                best_score = score
-                best_story_id = story_id
+        if article_kw:
+            for story_id, recent_kw in recent_pool:
+                score = similarity(article_kw, recent_kw)
+                if score > best_score:
+                    best_score = score
+                    best_story_id = story_id
 
         if best_score >= 0.35 and best_story_id is not None:
             target_story_id = best_story_id
@@ -78,6 +79,7 @@ def cluster_articles() -> int:
             new_stories += 1
 
         assign_article_to_story(int(article["id"]), target_story_id)
-        recent_pool.append((target_story_id, article_kw))
+        if article_kw:
+            recent_pool.append((target_story_id, article_kw))
 
     return new_stories
