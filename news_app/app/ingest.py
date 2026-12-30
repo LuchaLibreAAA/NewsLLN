@@ -144,7 +144,8 @@ def _ingest_newsapi_article(item: dict[str, Any], category: str) -> bool:
     if not body:
         return False
 
-    source_info = item.get("source") or {}
+    raw_source = item.get("source")
+    source_info = raw_source if isinstance(raw_source, dict) else {}
     source_name = str(source_info.get("name") or "NewsAPI").strip() or "NewsAPI"
     slug = re.sub(r"[^a-z0-9]+", "-", source_name.lower()).strip("-") or "newsapi"
     source_id = insert_source(source_name, f"newsapi://{slug}", category)
@@ -193,7 +194,9 @@ def search_newsapi(query: str, limit: int = 8) -> list[dict[str, Any]]:
         url = str(item.get("url") or "").strip()
         if not title or not url or title == "[Removed]":
             continue
-        source_name = str((item.get("source") or {}).get("name") or "NewsAPI")
+        raw_source = item.get("source")
+        source_info = raw_source if isinstance(raw_source, dict) else {}
+        source_name = str(source_info.get("name") or "NewsAPI").strip() or "NewsAPI"
         results.append(
             {
                 "title": title,
