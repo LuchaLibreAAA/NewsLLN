@@ -483,7 +483,8 @@ def api_search() -> Any:
 def api_search_ingest() -> Any:
     """Fetch and summarize up to 5 NewsAPI articles for a searched topic."""
     global _sync_running
-    data = request.get_json(silent=True) or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     query = str(data.get("query", "")).strip()[:200]
     if not query:
         return jsonify({"error": "Search query is required"}), 400
@@ -544,7 +545,8 @@ def api_sync() -> Any:
 @app.route("/api/chat", methods=["POST"])
 def api_chat() -> Any:
     """Answer a user question grounded in summarized briefings."""
-    data = request.get_json(silent=True) or {}
+    raw = request.get_json(silent=True)
+    data = raw if isinstance(raw, dict) else {}
     question = str(data.get("question", "")).strip()
     raw_story_id = data.get("story_id")
     story_id: int | None = None
