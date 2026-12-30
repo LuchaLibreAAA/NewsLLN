@@ -13,7 +13,7 @@
 [![SQLite](https://img.shields.io/badge/SQLite-Embedded-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![Redis](https://img.shields.io/badge/Redis-Cached-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://redis.io/)
 [![APScheduler](https://img.shields.io/badge/Scheduler-Every%2030m-D9381E?style=for-the-badge)](https://apscheduler.readthedocs.io/)
-[![Tests](https://img.shields.io/badge/pytest-39%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
+[![Tests](https://img.shields.io/badge/pytest-40%20passing-2EA44F?style=for-the-badge&logo=pytest&logoColor=white)](news_app/tests)
 [![GitHub](https://img.shields.io/badge/Repo-NewsLLN-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/LuchaLibreAAA/NewsLLN)
 
 *Collects reporting from NewsAPI across global categories, clusters articles about the same event, and synthesizes cited, compact briefings—so you get the facts fast and know exactly where each claim came from.*
@@ -132,7 +132,7 @@ sequenceDiagram
 | ⚡ **Cache** | `redis` | Optional remote/local Redis caching for feeds, stories, NewsAPI & LLM calls |
 | ⏱️ **Jobs** | `APScheduler` | 30-minute background ingestion/summarization loop |
 | ⚙️ **Config** | `python-dotenv` | `.env` secret & runtime configuration loading |
-| 🧪 **Testing** | `pytest` | 39 offline unit & route tests covering clustering, DB, Redis, NewsAPI, LLM, pipeline, chat & Flask |
+| 🧪 **Testing** | `pytest` | 40 offline unit & route tests covering clustering, config, DB, Redis, NewsAPI, LLM, pipeline, chat & Flask |
 
 ---
 
@@ -272,7 +272,8 @@ pytest -v
 - `tests/test_chat.py` — validates `/api/chat` story grounding and strict isolation of `GEMINI_CHAT_API_KEY`.
 - `tests/test_llm.py` — validates Gemini API key checks, retry backoff, and empty-response errors.
 - `tests/test_pipeline.py` — validates `run_pipeline()` stage ordering and `start_scheduler()` 30-minute interval registration.
-- All **39** unit and route tests run **100% offline** with no network or Gemini API calls.
+- `tests/test_config.py` — validates safe integer env parsing (`_env_int`) for blanks, invalid values, and lower bounds.
+- All **40** unit and route tests run **100% offline** with no network or Gemini API calls.
 
 ---
 
@@ -414,6 +415,7 @@ NewsLLN/
         ├── test_cache.py           # Redis cache, LLM skip & page hit tests
         ├── test_chat.py            # Grounded chatbot & /api/chat tests
         ├── test_cluster.py         # Keyword & Jaccard similarity tests
+        ├── test_config.py          # Safe integer env parsing tests
         ├── test_db.py              # SQLite schema, CRUD & pagination tests
         ├── test_ingest_newsapi.py  # NewsAPI ingestion, fallback & search tests
         ├── test_json_parse.py      # Fenced/noisy LLM JSON parsing tests
