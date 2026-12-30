@@ -356,8 +356,8 @@ def start_background_sync_if_enabled() -> None:
 @app.route("/")
 def index() -> Any:
     """Render the home page with interactive filters and initial story briefing feed."""
-    category = request.args.get("category", "").strip()
-    query = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip()[:50]
+    query = request.args.get("q", "").strip()[:200]
     sort_mode = "latest" if request.args.get("sort", "").strip().lower() == "latest" else "photos"
     stories, has_more, next_offset, cache_state, total_stories = _load_story_page(
         PAGE_SIZE,
@@ -402,8 +402,8 @@ def about() -> str:
 @app.route("/api/stories")
 def api_stories() -> Any:
     """Return a JSON page of summarized stories for infinite scroll and filtering."""
-    category = request.args.get("category", "").strip()
-    query = request.args.get("q", "").strip()
+    category = request.args.get("category", "").strip()[:50]
+    query = request.args.get("q", "").strip()[:200]
     sort_mode = "latest" if request.args.get("sort", "").strip().lower() == "latest" else "photos"
     try:
         offset = max(0, int(request.args.get("offset", 0)))
@@ -439,7 +439,7 @@ def api_stories() -> Any:
 def api_search() -> Any:
     """Search local summarized briefings and live NewsAPI articles (Redis-cached)."""
     query = request.args.get("q", "").strip()[:200]
-    category = request.args.get("category", "").strip()
+    category = request.args.get("category", "").strip()[:50]
     if not query:
         return jsonify({"error": "Search query 'q' is required"}), 400
 
