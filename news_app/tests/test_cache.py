@@ -201,6 +201,13 @@ def test_cache_error_backoff_ttl_zero_and_negative_versions() -> None:
         with patch.object(fake, "setex", side_effect=cache.RedisError("write failed")):
             assert cache.set_cached_json("fail-write", {"a": 1}, ttl=60) is False
             assert cache.get_redis_client() is None
+
+        cache.reset_cache_state()
+        corrupt = FakeRedis()
+        corrupt.store[cache.FEED_VERSION_KEY] = "not-a-number"
+        with patch.object(cache.redis, "from_url", return_value=corrupt):
+            assert cache.bump_feed_version() == 1
+            assert cache.get_redis_client() is None
     finally:
         config.REDIS_URL = orig_url
         cache.reset_cache_state()

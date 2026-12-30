@@ -167,6 +167,17 @@ def test_chat_rejects_non_dict_summary_and_empty_context(tmp_path: Path) -> None
             raise AssertionError("Expected LookupError for non-dict story summary")
         except LookupError:
             pass
+
+        block, ref = chat._format_story_context(
+            {
+                "id": st_id,
+                "category": "Tech",
+                "title": "Fallback",
+                "summary_json": json.dumps({"headline": "H", "bullets": "bad", "disagreements": None}),
+            }
+        )
+        assert "Story #" in block
+        assert ref["title"] == "H"
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig

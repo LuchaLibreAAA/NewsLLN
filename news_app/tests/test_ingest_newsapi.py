@@ -179,6 +179,26 @@ def test_fetch_newsapi_non_dict_and_zero_limit_search_ingest() -> None:
             assert ingest.ingest_search_topic("ai", limit=0) == 0
             assert ingest.ingest_search_topic("   ", limit=5) == 0
             assert ingest.search_newsapi("   ", limit=5) == []
+
+        non_dict_source_resp = SimpleNamespace(
+            status_code=200,
+            raise_for_status=lambda: None,
+            json=lambda: {
+                "status": "ok",
+                "articles": [
+                    {
+                        "source": "Raw String Source",
+                        "title": "Grid Update",
+                        "description": "Battery storage rose.",
+                        "url": "https://example.com/grid",
+                    }
+                ],
+            },
+        )
+        with patch.object(ingest.requests, "get", return_value=non_dict_source_resp):
+            items = ingest.search_newsapi("grid", limit=5)
+            assert len(items) == 1
+            assert items[0]["source_name"] == "NewsAPI"
     finally:
         cfg.NEWSAPI_KEY = orig_key
         cfg.REDIS_URL = orig_redis

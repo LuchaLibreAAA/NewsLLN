@@ -263,6 +263,23 @@ def test_safe_image_url_whitespace_and_serialize_story_card_guards(tmp_path: Pat
             assert web._fallback_image_url("") == "/fallback-image/news.svg"
             assert web._serialize_story_card({"id": 1, "summary_json": "{bad"}) is None
             assert web._serialize_story_card({"id": 1, "summary_json": "[1, 2]"}) is None
+
+        client = web.app.test_client()
+        assert client.post("/api/chat", json=["not", "a", "dict"]).status_code == 400
+        assert client.post("/api/search/ingest", json="bad-body").status_code == 400
+
+        sid = db.insert_source("Wire", "newsapi://wire", "World")
+        db.insert_article(sid, "https://example.com/bad-fields", "Bad Fields", "Body", "2026-12-30")
+        st_id = db.create_story("Bad Fields", "World")
+        db.assign_article_to_story(1, st_id)
+        db.save_story_summary(
+            st_id,
+            json.dumps({"headline": "Bad Fields", "tldr": "T", "bullets": "oops", "disagreements": 123}),
+            "Bad Fields",
+        )
+        assert client.get(f"/story/{st_id}").status_code == 200
+        db.save_story_summary(st_id, json.dumps(["array"]), "Bad Fields")
+        assert client.get(f"/story/{st_id}").status_code == 404
     finally:
         db.DB_PATH = orig_db
         cfg.DB_PATH = orig_db
