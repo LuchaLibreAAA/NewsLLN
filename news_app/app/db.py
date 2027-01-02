@@ -67,6 +67,15 @@ def init_db() -> None:
                 )
                 """
             )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_articles_story_id ON articles(story_id)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_stories_category ON stories(category)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_stories_last_updated ON stories(last_updated DESC)"
+            )
     finally:
         conn.close()
 
