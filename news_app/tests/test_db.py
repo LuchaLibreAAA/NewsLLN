@@ -156,6 +156,14 @@ def test_db_clamps_negative_bounds_and_filters_by_source_or_category(tmp_path: P
         assert db.count_summarized_stories(category="business") == 1
         assert db.count_summarized_stories(query="reuters") == 1
         assert [r["title"] for r in db.list_stories(10, query="reuters")] == ["Markets"]
+
+        conn = db.get_conn()
+        indexes = {
+            row["name"]
+            for row in conn.execute("SELECT name FROM sqlite_master WHERE type='index'").fetchall()
+        }
+        conn.close()
+        assert {"idx_articles_story_id", "idx_stories_category", "idx_stories_last_updated"} <= indexes
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig

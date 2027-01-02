@@ -58,6 +58,15 @@ def test_ask_llm_retries_and_rejects_empty_response() -> None:
                 llm.ask_llm("sys", "blank prompt")
             assert blank_client.models.generate_content.call_count == 3
             assert mock_sleep.call_count == 2
+
+        non_str_client = MagicMock()
+        non_str_client.models.generate_content.return_value = SimpleNamespace(text=12345)
+        with (
+            patch.object(llm.genai, "Client", return_value=non_str_client),
+            patch.object(llm.time, "sleep"),
+        ):
+            with pytest.raises(ValueError, match="Empty response"):
+                llm.ask_llm("sys", "non string prompt")
     finally:
         config.GEMINI_API_KEY = orig_key
         config.REDIS_URL = orig_redis

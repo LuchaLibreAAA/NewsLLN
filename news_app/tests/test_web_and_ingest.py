@@ -280,6 +280,13 @@ def test_safe_image_url_whitespace_and_serialize_story_card_guards(tmp_path: Pat
         assert client.get(f"/story/{st_id}").status_code == 200
         db.save_story_summary(st_id, json.dumps(["array"]), "Bad Fields")
         assert client.get(f"/story/{st_id}").status_code == 404
+
+        assert web._load_story_page(0, 0) == ([], False, 0, "BYPASS", 0)
+        with patch.object(web, "get_cached_json", return_value={"story": {"id": 1}, "sources": "invalid"}):
+            story_data, sources, state = web._load_story_detail(1)
+            assert state == "HIT"
+            assert story_data == {"id": 1}
+            assert sources == []
     finally:
         db.DB_PATH = orig_db
         cfg.DB_PATH = orig_db

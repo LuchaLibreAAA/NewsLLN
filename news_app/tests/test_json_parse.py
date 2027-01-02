@@ -135,3 +135,50 @@ def test_single_article_story_synthesis_and_non_dict_guard(tmp_path: Path) -> No
     finally:
         db.DB_PATH = orig
         cfg.DB_PATH = orig
+
+
+def test_summarize_zero_limit_and_corrupt_article_json(tmp_path: Path) -> None:
+    """Verify limit<=0 skips LLM and corrupt article summary_json is skipped safely."""
+    orig = db.DB_PATH
+    try:
+        db_path = str(tmp_path / "corrupt_art.db")
+        db.DB_PATH = db_path
+        cfg.DB_PATH = db_path
+        db.init_db()
+        src = db.insert_source("Wire", "newsapi://wire", "World")
+
+        with patch.object(summ, "ask_llm", side_effect=AssertionError("Must not call LLM")):
+            assert summ.summarize_articles(limit=0) == 0
+            assert summ.summarize_articles(limit=-3) == 0
+
+        db.insert_article(src, "https://example.com/c1", "Corrupt Single", "Body", "2027-01-02")
+        db.save_article_summary(1, "{not-json")
+        st_single = db.create_story("Corrupt Single", "World")
+        db.assign_article_to_story(1, st_single)
+
+        db.insert_article(src, "https://example.com/c2", "Good 1", "Body", "2027-01-02")
+        db.insert_article(src, "https://example.com/c3", "Good 2", "Body", "2027-01-02")
+        db.insert_article(src, "https://example.com/c4", "Corrupt Multi", "Body", "2027-01-02")
+        db.save_article_summary(2, json.dumps({"headline": "G1", "bullets": ["B1"]}))
+        db.save_article_summary(3, json.dumps({"headline": "G2", "bullets": ["B2"]}))
+        db.save_article_summary(4, "{broken")
+        st_multi = db.create_story("Multi", "World")
+        db.assign_article_to_story(2, st_multi)
+        db.assign_article_to_story(3, st_multi)
+        db.assign_article_to_story(4, st_multi)
+
+        reply = json.dumps({
+            "headline": "Merged Valid",
+            "tldr": "Two valid articles merged.",
+            "bullets": [{"text": "Fact.", "sources": ["a1", "a2"]}],
+            "disagreements": [],
+        })
+        with patch.object(summ, "ask_llm", return_value=reply):
+            assert summ.summarize_stories() == 1
+
+        assert db.get_story(st_single)["summary_json"] is None
+        saved = json.loads(db.get_story(st_multi)["summary_json"])
+        assert saved["id_map"] == {"a1": 2, "a2": 3}
+    finally:
+        db.DB_PATH = orig
+        cfg.DB_PATH = orig
