@@ -59,6 +59,8 @@ def parse_json_reply(text: str) -> dict[str, Any] | None:
 def summarize_articles(limit: int | None = None) -> int:
     """Summarize up to limit (default MAX_ARTICLES_PER_RUN) unsummarized articles."""
     batch_limit = MAX_ARTICLES_PER_RUN if limit is None else limit
+    if batch_limit <= 0:
+        return 0
     articles = get_articles_without_summary(batch_limit)
     count = 0
     for article in articles:
