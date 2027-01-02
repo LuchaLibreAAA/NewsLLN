@@ -237,7 +237,8 @@ def _load_story_detail(
     key = story_detail_key(version, story_id)
     cached = get_cached_json(key)
     if isinstance(cached, dict) and isinstance(cached.get("story"), dict):
-        return cached["story"], cached.get("sources", []), "HIT"
+        cached_sources = cached.get("sources")
+        return cached["story"], cached_sources if isinstance(cached_sources, list) else [], "HIT"
 
     row = get_story(story_id)
     if row is None or not row["summary_json"]:
