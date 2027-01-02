@@ -178,6 +178,8 @@ def _load_story_page(
     sort_mode: str = "photos",
 ) -> tuple[list[dict[str, Any]], bool, int, str, int]:
     """Load one page of summarized stories from Redis cache with endless wrap-around."""
+    if limit <= 0:
+        return [], False, 0, "BYPASS", 0
     version = get_feed_version()
     total = _get_total_stories(version, category, query)
     if total == 0:
