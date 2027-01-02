@@ -116,7 +116,10 @@ def _summarize_single_article_story(story: Any, article: Any) -> bool:
     """Build and save a story summary directly from a single summarized article."""
     if not article["summary_json"]:
         return False
-    art_sum = json.loads(article["summary_json"])
+    try:
+        art_sum = json.loads(article["summary_json"])
+    except (TypeError, json.JSONDecodeError):
+        return False
     if not isinstance(art_sum, dict):
         return False
     raw_bullets = art_sum.get("bullets")
@@ -164,7 +167,10 @@ def summarize_stories() -> int:
             id_map: dict[str, int] = {}
             lines: list[str] = []
             for art in summarized:
-                art_sum = json.loads(art["summary_json"])
+                try:
+                    art_sum = json.loads(art["summary_json"])
+                except (TypeError, json.JSONDecodeError):
+                    continue
                 if not isinstance(art_sum, dict):
                     continue
                 aid = f"a{len(id_map) + 1}"
