@@ -32,7 +32,8 @@ def ask_llm(system: str, user: str, api_key: str | None = None) -> str:
                     max_output_tokens=800,
                 ),
             )
-            text = (response.text or "").strip()
+            raw_text = response.text
+            text = raw_text.strip() if isinstance(raw_text, str) else ""
             if not text:
                 raise ValueError("Empty response text from Gemini")
             set_cached_text(cache_key, text, ttl=LLM_CACHE_TTL_SECONDS)
